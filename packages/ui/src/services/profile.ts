@@ -1,9 +1,10 @@
-import { DEFAULT_PREFERENCES, type Analysis, type CustomSourceDef, type Preferences, type ProfileFacts } from "@jobwise/core";
+import { DEFAULT_PREFERENCES, normalizePreferences, type Analysis, type CustomSourceDef, type Preferences, type ProfileFacts } from "@jobwise/core";
 import type { LocalStore } from "./localStore.ts";
 
 export interface Dismissal {
   jobId: string;
   title: string;
+  company?: string;
   reason: string;
   at: number;
 }
@@ -19,6 +20,8 @@ export interface LocalProfile {
   allowCloudParse: boolean;
   customSources: CustomSourceDef[];
   dismissals: Dismissal[];
+  /** User closed the “import your CV” feed notice. */
+  hideCvHint?: boolean;
 }
 
 export const EMPTY_PROFILE: LocalProfile = {
@@ -30,13 +33,14 @@ export const EMPTY_PROFILE: LocalProfile = {
   allowCloudParse: false,
   customSources: [],
   dismissals: [],
+  hideCvHint: false,
 };
 
 const PROFILE_KEY = "profile";
 
 export async function loadProfile(local: LocalStore): Promise<LocalProfile> {
   const p = await local.get<LocalProfile>(PROFILE_KEY);
-  return { ...EMPTY_PROFILE, ...(p ?? {}), prefs: { ...DEFAULT_PREFERENCES, ...(p?.prefs ?? {}) } };
+  return { ...EMPTY_PROFILE, ...(p ?? {}), prefs: normalizePreferences(p?.prefs) };
 }
 
 export async function saveProfile(local: LocalStore, profile: LocalProfile): Promise<void> {

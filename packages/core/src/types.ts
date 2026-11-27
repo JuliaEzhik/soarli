@@ -71,14 +71,38 @@ export interface ParsedJob {
   hrContact: HrContact | null;
 }
 
+/** How Jobwise addresses you in the evening pep talk. Stored only locally. */
+export type Gender = "woman" | "man" | "nonbinary" | "unspecified";
+
+/** Preferred employer size. Empty list in prefs = any size. */
+export type CompanySize = "startup" | "smb" | "mid" | "large";
+
+/** Remote preference for matching. */
+export type RemotePreference = "ok" | "only" | "no";
+
 /** Personal preferences. Stored only locally (IndexedDB / chrome.storage.local). */
 export interface Preferences {
   salaryFloor: number;
+  /** 0 = no ceiling. */
+  salaryCeiling: number;
   permanentOnly: boolean;
   needsVisaSponsorship: boolean;
   germanLevel: GermanLevel;
+  /** ISO-ish country codes from SEARCH_COUNTRIES. Default: Germany. */
+  countries: string[];
   cities: string[];
+  /** If non-empty, only these companies are kept (substring match). */
+  companiesInclude: string[];
+  /** Always drop these companies (substring match). */
+  companiesExclude: string[];
+  /** Empty = any size. */
+  companySizes: CompanySize[];
+  /** ok = remote fine; only = must be remote; no = onsite/hybrid only. */
+  remotePreference: RemotePreference;
+  /** @deprecated Derived from remotePreference !== "no". Kept for older profiles. */
   remoteOk: boolean;
+  /** Optional; used only for the evening gentle nudge. Default: unspecified. */
+  gender: Gender;
 }
 
 export interface FitResult {
@@ -90,7 +114,7 @@ export interface FitResult {
 }
 
 export interface DealbreakerHit {
-  rule: "salary" | "contract" | "visa" | "german" | "city";
+  rule: "salary" | "contract" | "visa" | "german" | "city" | "country" | "company" | "company_size" | "remote";
   reason: string;
 }
 
@@ -125,6 +149,8 @@ export interface JobCardSnapshot {
   url: string;
   company: string;
   location: string;
+  /** e.g. "Posted ~2 h ago" — shown on the feed card face. */
+  postedLabel: string;
   summary: string;
   missing: string;
   cvTip: string;

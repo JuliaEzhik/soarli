@@ -18,7 +18,14 @@ export function parseJdPrompt(job: Pick<Job, "title" | "company" | "location" | 
 }
 
 /** Runs only on-device: contains the full CV. */
-export function fitPrompt(cvText: string, job: Pick<Job, "title" | "company" | "location">, parsed: ParsedJob, jdExcerpt: string, dismissReasons: string[]): string {
+export function fitPrompt(
+  cvText: string,
+  job: Pick<Job, "title" | "company" | "location">,
+  parsed: ParsedJob,
+  jdExcerpt: string,
+  dismissReasons: string[],
+  prefsBlock = "",
+): string {
   const lang = parsed.language === "de" ? "German" : "English";
   return [
     "You are a candid career coach. Compare the candidate CV with the job and answer in JSON.",
@@ -26,7 +33,10 @@ export function fitPrompt(cvText: string, job: Pick<Job, "title" | "company" | "
     "missing: required things NOT shown on the CV, marked (required) or (nice to have); separate with '; '.",
     "cvTip: one concrete sentence on how to tailor the CV opening for this job.",
     `linkedinMessage: 2-3 sentences in ${lang}, first person, to the HR contact${parsed.hrContact ? ` ${parsed.hrContact.name}` : ""}, saying I'm interested in this position and why I fit. No placeholders.`,
-    dismissReasons.length ? `The candidate previously rejected jobs for: ${dismissReasons.slice(-5).join("; ")}. Lower the score for similar jobs.` : "",
+    prefsBlock,
+    dismissReasons.length
+      ? `The candidate pressed “Not for me” on earlier roles for: ${dismissReasons.slice(-8).join("; ")}. Lower the score when this job looks similar; respect those exclusions.`
+      : "",
     "",
     `JOB: ${job.title} at ${job.company} (${job.location})`,
     `Skills: ${parsed.skills.join(", ")}; seniority ${parsed.seniority}; contract ${parsed.contractType}; language ${parsed.language}; German ${parsed.germanLevel}.`,

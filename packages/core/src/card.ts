@@ -20,6 +20,7 @@ export function buildCardSnapshot(job: Job, analysis: Analysis | null, now = Dat
     url: job.url,
     company: job.company || analysis?.parsed.company || "",
     location: job.location || analysis?.parsed.location || "",
+    postedLabel: `Posted ${postedAgo(job.postedAt, now)}`,
     summary: cardSummary(job, analysis, now),
     missing: analysis?.fit.missing ?? "",
     cvTip: analysis?.fit.cvTip ?? "",

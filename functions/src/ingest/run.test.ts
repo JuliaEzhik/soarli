@@ -26,7 +26,7 @@ function memoryStore(feeds: IngestFeed[], existing: string[] = [], lastRun: numb
 const feed: IngestFeed = { id: "greenhouse-acme", type: "greenhouse", company: "Acme", token: "acme", enabled: true };
 
 describe("runIngest", () => {
-  it("creates only new German/remote jobs", async () => {
+  it("creates only new European/remote jobs", async () => {
     const m = memoryStore([feed]);
     const s = await runIngest({ store: m.store, fetchText: async () => GREENHOUSE, intervalMinutes: 60, now: 1_000_000_000 });
     expect(s.created).toBe(1);

@@ -7,117 +7,115 @@
    Mustard is reserved for focus, action and active state—not decoration. */
 
 :root {
-  /* Brand */
-  --font-body: "Outfit", "Segoe UI", sans-serif;
-  --font-display: var(--font-body);
+  /* Brand — quiet take on Spezlwirtschaft paper/ink: warm, clear, no graffiti motion */
+  --font-body: "Archivo", "Segoe UI", sans-serif;
+  --font-display: "Archivo", "Segoe UI", sans-serif;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
 
-  --shadow-soft: 0 1px 2px rgba(15, 18, 22, 0.04);
-  --shadow-panel: 0 20px 50px rgba(15, 18, 22, 0.18);
+  --shadow-soft: 0 1px 0 rgba(20, 20, 20, 0.04), 0 8px 24px rgba(20, 20, 20, 0.05);
+  --shadow-panel: 0 18px 40px rgba(20, 20, 20, 0.12);
+  --shadow-ink: 3px 3px 0 rgba(20, 20, 20, 0.88);
 
-  --motion-fast: 150ms ease;
-  --motion-med: 240ms cubic-bezier(0.22, 1, 0.36, 1);
-  --motion-slow: 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-fast: 140ms ease;
+  --motion-med: 220ms ease;
+  --motion-slow: 360ms ease;
 
   --sidebar-width: 260px;
   --sidebar-collapsed: 76px;
   --topbar-height: 72px;
 
-  /* Light theme — clean aluminium, not beige */
-  --bg-canvas: #f3f4f5;
-  --bg-canvas-accent: #e7e9ec;
-  --bg-elevated: #f8f9fa;
+  /* Spezlwirtschaft / my_new_idea palette */
+  --ink: #111111;
+  --paper: #f4efe6;
+  --paper-light: #fffdf8;
+  --signal: #fed831;
+  --signal-ink: #111111;
+  --blue: #1eb1ef;
+  --green: #45b248;
+  --pink: #ec3896;
+
+  --bg-canvas: var(--paper);
+  --bg-canvas-accent: #ebe4d8;
+  --bg-elevated: var(--paper-light);
   --bg-panel: #ffffff;
-  --bg-muted: #eef0f2;
-  --bg-hover: rgba(24, 29, 35, 0.045);
-  --bg-active: rgba(240, 186, 33, 0.16);
+  --bg-muted: #efe9df;
+  --bg-hover: rgba(20, 20, 20, 0.04);
+  --bg-active: rgba(240, 197, 46, 0.22);
 
-  --text-primary: #171a1e;
-  --text-secondary: #5e6670;
-  --text-muted: #8c949e;
-  --text-inverse: #15171a;
+  --text-primary: var(--ink);
+  --text-secondary: #5a564e;
+  --text-muted: #8a8478;
+  --text-inverse: var(--ink);
 
-  --border-subtle: rgba(23, 26, 30, 0.09);
-  --border-strong: rgba(23, 26, 30, 0.18);
+  --border-subtle: rgba(20, 20, 20, 0.1);
+  --border-strong: rgba(20, 20, 20, 0.2);
 
-  --accent: #f0ba21;
-  --accent-hover: #dca816;
-  --accent-soft: rgba(240, 186, 33, 0.18);
-  --accent-text: #72540a;
+  --accent: var(--signal);
+  --accent-hover: #ffe45a;
+  --accent-soft: rgba(254, 216, 49, 0.28);
+  --accent-text: #6e5a08;
 
-  --danger: #a63d3d;
-  --danger-soft: rgba(166, 61, 61, 0.1);
-  --success: #337451;
+  --danger: #b04343;
+  --danger-soft: rgba(176, 67, 67, 0.1);
+  --success: var(--green);
 
-  --focus-ring: 0 0 0 3px rgba(240, 186, 33, 0.36);
+  --focus-ring: 0 0 0 3px rgba(240, 197, 46, 0.45);
 
   color-scheme: light;
 }
 
 html[data-theme="dark"] {
-  --bg-canvas: #101214;
-  --bg-canvas-accent: #171a1e;
-  --bg-elevated: #181b1f;
-  --bg-panel: #1b1f23;
-  --bg-muted: #24292f;
-  --bg-hover: rgba(255, 255, 255, 0.055);
-  --bg-active: rgba(240, 186, 33, 0.16);
+  --ink: #f4efe6;
+  --paper: #161412;
+  --paper-light: #1d1a17;
+  --signal: #f0c52e;
+  --signal-ink: #141414;
+  --blue: #4eb8e0;
+  --green: #6cbc76;
+  --pink: #e87aab;
 
-  --text-primary: #f4f5f6;
-  --text-secondary: #b0b7bf;
-  --text-muted: #747d87;
-  --text-inverse: #15171a;
+  --bg-canvas: var(--paper);
+  --bg-canvas-accent: #1f1b18;
+  --bg-elevated: var(--paper-light);
+  --bg-panel: #221e1a;
+  --bg-muted: #2a2520;
+  --bg-hover: rgba(255, 252, 247, 0.05);
+  --bg-active: rgba(240, 197, 46, 0.16);
 
-  --border-subtle: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.18);
+  --text-primary: #f4efe6;
+  --text-secondary: #b9b1a4;
+  --text-muted: #81786c;
+  --text-inverse: #141414;
 
-  --accent: #f5c43b;
-  --accent-hover: #ffcf4b;
-  --accent-soft: rgba(245, 196, 59, 0.16);
+  --border-subtle: rgba(244, 239, 230, 0.1);
+  --border-strong: rgba(244, 239, 230, 0.2);
+
+  --accent: var(--signal);
+  --accent-hover: #ffd24a;
+  --accent-soft: rgba(240, 197, 46, 0.16);
   --accent-text: #f8d16c;
 
   --danger: #e07a7a;
   --danger-soft: rgba(224, 122, 122, 0.12);
-  --success: #7bc69b;
+  --success: var(--green);
 
-  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.25), 0 12px 28px rgba(0, 0, 0, 0.32);
-  --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.03), 0 16px 40px rgba(0, 0, 0, 0.4);
+  --shadow-soft: 0 1px 0 rgba(0, 0, 0, 0.2), 0 12px 28px rgba(0, 0, 0, 0.35);
+  --shadow-panel: 0 16px 40px rgba(0, 0, 0, 0.45);
+  --shadow-ink: 3px 3px 0 rgba(0, 0, 0, 0.65);
 
-  --focus-ring: 0 0 0 3px rgba(245, 196, 59, 0.42);
+  --focus-ring: 0 0 0 3px rgba(240, 197, 46, 0.4);
 
   color-scheme: dark;
 }
 
+/* Jobwise stays on the warm paper theme by default — system dark feels too heavy for a job hunt. */
 @media (prefers-color-scheme: dark) {
   html[data-theme="system"] {
-    --bg-canvas: #101214;
-    --bg-canvas-accent: #171a1e;
-    --bg-elevated: #181b1f;
-    --bg-panel: #1b1f23;
-    --bg-muted: #24292f;
-    --bg-hover: rgba(255, 255, 255, 0.055);
-    --bg-active: rgba(240, 186, 33, 0.16);
-    --text-primary: #f4f5f6;
-    --text-secondary: #b0b7bf;
-    --text-muted: #747d87;
-    --text-inverse: #15171a;
-    --border-subtle: rgba(255, 255, 255, 0.09);
-    --border-strong: rgba(255, 255, 255, 0.18);
-    --accent: #f5c43b;
-    --accent-hover: #ffcf4b;
-    --accent-soft: rgba(245, 196, 59, 0.16);
-    --accent-text: #f8d16c;
-    --danger: #e07a7a;
-    --danger-soft: rgba(224, 122, 122, 0.12);
-    --success: #7bc69b;
-    --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.25), 0 12px 28px rgba(0, 0, 0, 0.32);
-    --shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.03), 0 16px 40px rgba(0, 0, 0, 0.4);
-    --focus-ring: 0 0 0 3px rgba(245, 196, 59, 0.42);
-    color-scheme: dark;
+    color-scheme: light;
   }
 }
 
@@ -150,9 +148,9 @@ body {
 
 h1, h2, h3, h4 {
   font-family: var(--font-display);
-  font-weight: 550;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
   margin: 0;
 }
 
@@ -245,13 +243,41 @@ code {
 
 .btn-primary {
   background: var(--accent);
-  color: var(--text-inverse);
-  box-shadow: 0 5px 14px color-mix(in srgb, var(--accent) 24%, transparent);
+  color: var(--signal-ink, var(--text-inverse));
+  border: 1.5px solid var(--ink);
+  box-shadow: var(--shadow-ink);
 }
 
 .btn-primary:hover {
   background: var(--accent-hover);
-  transform: translateY(-1px);
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 rgba(20, 20, 20, 0.88);
+}
+
+.btn-primary:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 rgba(20, 20, 20, 0.88);
+}
+
+/* Yellow + ink frame at rest; full yellow fill on hover */
+.btn-applied {
+  background: var(--paper-light);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--signal);
+}
+
+.btn-applied:hover {
+  background: var(--signal);
+  color: var(--ink);
+  border-color: var(--ink);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.btn-applied:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--ink);
 }
 
 .btn-ghost {
@@ -263,6 +289,25 @@ code {
 .btn-ghost:hover {
   background: var(--bg-hover);
   color: var(--text-primary);
+}
+
+/* Matched pair with Applied: same box, ink frame (no yellow) */
+.btn-pass {
+  background: var(--paper-light);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.btn-pass:hover {
+  background: var(--paper);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.btn-pass:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--ink);
 }
 
 .btn-sm {
@@ -380,7 +425,7 @@ select.input {
 .page-panel,
 .panel {
   background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
+  border: 1.5px solid var(--border-subtle);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-soft);
 }
@@ -518,6 +563,14 @@ select.input {
   text-transform: uppercase;
 }
 
+/* Freeze page behind any open modal */
+html:has(.habit-modal-backdrop),
+body:has(.habit-modal-backdrop) {
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
 .habit-modal-backdrop {
   position: fixed;
   z-index: 60;
@@ -527,7 +580,9 @@ select.input {
   align-content: center;
   padding: 1.5rem 1rem;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: rgba(17, 22, 27, 0.62);
+  touch-action: auto;
 }
 
 .habit-modal-backdrop[hidden] {

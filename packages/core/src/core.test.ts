@@ -23,6 +23,14 @@ import {
   readRoutingConfig,
   scoreFitLocally,
   verifyHrContact,
+  buildDayOverview,
+  cleanJoke,
+  createApplication,
+  dailyStats,
+  isEvening,
+  isFreshJob,
+  jokePrompt,
+  nudgeFor,
   type Job,
   type ModelRunner,
   type Preferences,
@@ -36,12 +44,16 @@ const seed = (id: string): Job => {
 };
 
 const PREFS: Preferences = {
+  ...DEFAULT_PREFERENCES,
   salaryFloor: 65000,
   permanentOnly: true,
   needsVisaSponsorship: false,
   germanLevel: "B1",
+  countries: ["DE"],
   cities: ["Berlin"],
+  remotePreference: "ok",
   remoteOk: true,
+  gender: "woman",
 };
 
 describe("text", () => {
@@ -81,6 +93,19 @@ describe("local JD parsing", () => {
     expect(isGermanyOrRemote("Remote (Germany)")).toBe(true);
     expect(isGermanyOrRemote("Madrid")).toBe(false);
     expect(isGermanyOrRemote("Remote - US")).toBe(false);
+  });
+});
+
+describe("Europe geo", () => {
+  it("accepts European cities and Europe-friendly remote", async () => {
+    const { isEuropeOrRemote, locationAllowed } = await import("./geo.ts");
+    expect(isEuropeOrRemote("Amsterdam, Netherlands")).toBe(true);
+    expect(isEuropeOrRemote("Madrid")).toBe(true);
+    expect(isEuropeOrRemote("Remote - Europe")).toBe(true);
+    expect(isEuropeOrRemote("New York, NY")).toBe(false);
+    expect(locationAllowed("Paris, France", ["FR", "DE"], true)).toBe(true);
+    expect(locationAllowed("Paris, France", ["DE"], true)).toBe(false);
+    expect(locationAllowed("Remote", ["DE"], true)).toBe(true);
   });
 });
 
@@ -240,8 +265,64 @@ describe("local fit scoring evidence", () => {
 describe("country-wide locations", () => {
   it("treats 'Germany' as location-flexible when remote is OK", () => {
     const parsed = parseJobLocally({ title: "Senior Data Analyst", company: "FINN", location: "Germany", description: "SQL" });
-    const prefs = { ...DEFAULT_PREFERENCES, cities: ["Berlin"], remoteOk: true };
+    const prefs = { ...DEFAULT_PREFERENCES, cities: ["Berlin"], remotePreference: "ok" as const, remoteOk: true };
     expect(checkDealbreakers(parsed, prefs)).toEqual([]);
-    expect(checkDealbreakers(parsed, { ...prefs, remoteOk: false }).map((h) => h.rule)).toEqual(["city"]);
+    expect(checkDealbreakers(parsed, { ...prefs, remotePreference: "no", remoteOk: false }).map((h) => h.rule)).toEqual(["city"]);
+  });
+});
+
+describe("daily pep talk", () => {
+  const now = new Date(2026, 10, 27, 15, 0);
+  const app = (applied_on: string | null, status: "applied" | "interviewing" | "offer" | "pre_applied" = "applied") => ({
+    id: Math.random().toString(36),
+    ...createApplication({ company_name: "Acme", vacancy_title: "Analyst", status, applied_on, now }),
+  });
+
+  it("counts today, the week and the streak", () => {
+    const apps = [app("2026-11-27"), app("2026-11-27"), app("2026-11-26", "interviewing"), app("2026-11-25", "offer"), app("2026-11-15"), app(null, "pre_applied")];
+    expect(dailyStats(apps, now)).toEqual({ today: 2, week: 4, streak: 3, total: 5, interviewing: 1, offers: 1 });
+  });
+
+  it("keeps yesterday's streak alive until the day is over", () => {
+    expect(dailyStats([app("2026-11-26"), app("2026-11-25")], now).streak).toBe(2);
+  });
+
+  it("nudges only after 9pm when nothing was sent today, and respects gender", () => {
+    const evening = new Date("2026-11-27T21:05:00");
+    const afternoon = new Date("2026-11-27T15:00:00");
+    expect(isEvening(evening)).toBe(true);
+    expect(isEvening(afternoon)).toBe(false);
+    expect(nudgeFor(dailyStats([], evening), "woman", evening)).toMatch(/lovely queen/);
+    expect(nudgeFor(dailyStats([], evening), "man", evening)).toMatch(/dear king/);
+    expect(nudgeFor(dailyStats([], evening), "unspecified", evening)).toMatch(/^Hey,/);
+    expect(nudgeFor(dailyStats([], afternoon), "woman", afternoon)).toBeNull();
+    expect(nudgeFor(dailyStats([app("2026-11-27")], evening), "woman", evening)).toBeNull();
+  });
+
+  it("builds a Telegram-style day overview", () => {
+    const text = buildDayOverview({
+      sentToday: 15,
+      applied: [{ company: "Techem Energy Services", title: "Senior Performance Analytics Manager" }],
+      dismissed: [{ company: "GXO Logistics", title: "Senior Data Scientist", reason: "no hands-on ML modeling to production" }],
+      totalApplied: 80,
+      joke: "Oat milk went from horse breakfast to café royalty — and you can too.",
+    });
+    expect(text).toContain("I sent you 15 jobs today, and you applied to 1 of them");
+    expect(text).toContain("· Techem Energy Services · Senior Performance Analytics Manager");
+    expect(text).toContain("Not for me (1):");
+    expect(text).toContain("All-time total: 80 applications");
+    expect(text).toContain("Oat milk");
+  });
+
+  it("keeps only jobs posted today (user jobs always count)", () => {
+    const noon = new Date("2026-11-27T12:00:00");
+    expect(isFreshJob({ postedAt: Date.parse("2026-11-27T08:00:00"), postedBy: "ingest" }, noon)).toBe(true);
+    expect(isFreshJob({ postedAt: Date.parse("2026-07-01T08:00:00"), postedBy: "ingest" }, noon)).toBe(false);
+    expect(isFreshJob({ postedAt: Date.parse("2026-07-01T08:00:00"), postedBy: "user" }, noon)).toBe(true);
+  });
+
+  it("keeps the joke prompt free of personal data and cleans model output", () => {
+    expect(jokePrompt(dailyStats([app("2026-11-27")], now))).toContain("1 job application today");
+    expect(cleanJoke('"The turnip went to Paris, and so can you."\nExtra')).toBe("The turnip went to Paris, and so can you.");
   });
 });

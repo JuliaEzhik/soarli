@@ -1,4 +1,18 @@
-import { buildAnonymizedProfile, extractFacts, hashString, SEED_FEEDS, slug, type FeedType, type GermanLevel, type Preferences } from "@jobwise/core";
+import {
+  buildAnonymizedProfile,
+  DEFAULT_PREFERENCES,
+  extractFacts,
+  hashString,
+  SEARCH_COUNTRIES,
+  SEED_FEEDS,
+  slug,
+  type CompanySize,
+  type FeedType,
+  type Gender,
+  type GermanLevel,
+  type Preferences,
+  type RemotePreference,
+} from "@jobwise/core";
 import { useState } from "react";
 import demoCv from "../../../../demo/cv_demo.txt?raw";
 import { approveCloudParse } from "../services/cloud.ts";
@@ -9,9 +23,44 @@ import { useJobwise } from "../state/JobwiseProvider.tsx";
 import { WhereBadge } from "./Badge.tsx";
 
 /** Preferences of the fictional demo candidate (demo/cv_demo.txt). */
-const DEMO_PREFS: Preferences = { salaryFloor: 65000, permanentOnly: true, needsVisaSponsorship: false, germanLevel: "B1", cities: ["Berlin"], remoteOk: true };
+const DEMO_PREFS: Preferences = {
+  ...DEFAULT_PREFERENCES,
+  salaryFloor: 65000,
+  permanentOnly: true,
+  needsVisaSponsorship: false,
+  germanLevel: "B1",
+  countries: ["DE"],
+  cities: ["Berlin"],
+  remotePreference: "ok",
+  remoteOk: true,
+  gender: "woman",
+};
 
 const GERMAN: GermanLevel[] = ["none", "A1", "A2", "B1", "B2", "C1", "C2", "native"];
+const GENDERS: { value: Gender; label: string }[] = [
+  { value: "unspecified", label: "Prefer not to say" },
+  { value: "woman", label: "Woman" },
+  { value: "man", label: "Man" },
+  { value: "nonbinary", label: "Non-binary" },
+];
+const COMPANY_SIZES: { value: CompanySize; label: string }[] = [
+  { value: "startup", label: "Startup" },
+  { value: "smb", label: "Small / SMB" },
+  { value: "mid", label: "Mid-size" },
+  { value: "large", label: "Large / enterprise" },
+];
+const REMOTE_OPTS: { value: RemotePreference; label: string }[] = [
+  { value: "ok", label: "Remote is fine" },
+  { value: "only", label: "Remote only" },
+  { value: "no", label: "On-site / hybrid only" },
+];
+
+function splitList(value: string): string[] {
+  return value
+    .split(/[,;\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
 
 export function SettingsView({ feeds }: { feeds: FeedDoc[] }) {
   return (
@@ -100,16 +149,92 @@ function CvSection() {
 function PrefsSection() {
   const { profile, updateProfile } = useJobwise();
   const p = profile.prefs;
-  const set = (patch: Partial<Preferences>) => updateProfile((prev) => ({ ...prev, prefs: { ...prev.prefs, ...patch } }));
+  const set = (patch: Partial<Preferences>) =>
+    updateProfile((prev) => {
+      const next = { ...prev.prefs, ...patch };
+      if (patch.remotePreference) next.remoteOk = patch.remotePreference !== "no";
+      return { ...prev, prefs: next };
+    });
+  const toggleCountry = (code: string) => {
+    const has = p.countries.includes(code);
+    const countries = has ? p.countries.filter((c) => c !== code) : [...p.countries, code];
+    set({ countries: countries.length ? countries : ["DE"] });
+  };
+  const toggleSize = (size: CompanySize) => {
+    const has = p.companySizes.includes(size);
+    set({ companySizes: has ? p.companySizes.filter((s) => s !== size) : [...p.companySizes, size] });
+  };
   return (
     <section className="panel jw-settings-section">
-      <h2 className="panel-title">Preferences &amp; dealbreakers</h2>
-      <p className="panel-desc">Checked on-device for every job. Stored only on this device.</p>
+      <h2 className="panel-title">Search preferences</h2>
+      <p className="panel-desc">Used on-device when scoring jobs (and in the fit prompt). Default scope is Germany; widen to Europe below. Stored only on this device.</p>
+
+      <fieldset className="jw-pref-set">
+        <legend className="field-label">Countries</legend>
+        <p className="field-hint">Ingest covers Europe; matching keeps only the countries you tick. Germany is the default.</p>
+        <div className="jw-country-grid">
+          {SEARCH_COUNTRIES.map((c) => (
+            <label key={c.code} className="checkbox-field">
+              <input type="checkbox" checked={p.countries.includes(c.code)} onChange={() => toggleCountry(c.code)} />
+              <span>{c.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <label className="field">
+        <span className="field-label">Cities</span>
+        <span className="field-hint">Optional. Comma-separated. Empty = anywhere in your selected countries.</span>
+        <input className="input" value={p.cities.join(", ")} onChange={(e) => set({ cities: splitList(e.target.value) })} />
+      </label>
+
+      <label className="field">
+        <span className="field-label">Remote</span>
+        <select className="input" value={p.remotePreference ?? "ok"} onChange={(e) => set({ remotePreference: e.target.value as RemotePreference })}>
+          {REMOTE_OPTS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </label>
+
       <div className="form-row">
         <label className="field">
           <span className="field-label">Salary floor (€/year)</span>
           <input className="input" type="number" min={0} step={1000} value={p.salaryFloor || ""} placeholder="0 = no floor" onChange={(e) => set({ salaryFloor: Number(e.target.value) || 0 })} />
         </label>
+        <label className="field">
+          <span className="field-label">Salary ceiling (€/year)</span>
+          <input className="input" type="number" min={0} step={1000} value={p.salaryCeiling || ""} placeholder="0 = no ceiling" onChange={(e) => set({ salaryCeiling: Number(e.target.value) || 0 })} />
+        </label>
+      </div>
+
+      <fieldset className="jw-pref-set">
+        <legend className="field-label">Company size</legend>
+        <p className="field-hint">Optional. Leave all unchecked for any size. Detected from the posting when it says so.</p>
+        <div className="jw-country-grid">
+          {COMPANY_SIZES.map((s) => (
+            <label key={s.value} className="checkbox-field">
+              <input type="checkbox" checked={p.companySizes.includes(s.value)} onChange={() => toggleSize(s.value)} />
+              <span>{s.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <label className="field">
+        <span className="field-label">Include companies</span>
+        <span className="field-hint">Optional allow-list. Comma or new line. Empty = no allow-list.</span>
+        <textarea className="input textarea" rows={2} value={p.companiesInclude.join(", ")} onChange={(e) => set({ companiesInclude: splitList(e.target.value) })} placeholder="e.g. Zalando, Shopify" />
+      </label>
+      <label className="field">
+        <span className="field-label">Exclude companies</span>
+        <span className="field-hint">Always hide these. “Not for me” reasons are also fed into scoring.</span>
+        <textarea className="input textarea" rows={2} value={p.companiesExclude.join(", ")} onChange={(e) => set({ companiesExclude: splitList(e.target.value) })} placeholder="e.g. Amazon, Meta" />
+      </label>
+
+      <div className="form-row">
         <label className="field">
           <span className="field-label">My German level</span>
           <select className="input" value={p.germanLevel} onChange={(e) => set({ germanLevel: e.target.value as GermanLevel })}>
@@ -120,16 +245,18 @@ function PrefsSection() {
             ))}
           </select>
         </label>
+        <label className="field">
+          <span className="field-label">How should Jobwise address you?</span>
+          <select className="input" value={p.gender ?? "unspecified"} onChange={(e) => set({ gender: e.target.value as Gender })}>
+            {GENDERS.map((g) => (
+              <option key={g.value} value={g.value}>
+                {g.label}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
-      <label className="field">
-        <span className="field-label">Cities</span>
-        <span className="field-hint">Comma-separated. Empty = anywhere in Germany.</span>
-        <input className="input" value={p.cities.join(", ")} onChange={(e) => set({ cities: e.target.value.split(",").map((c) => c.trim()).filter(Boolean) })} />
-      </label>
-      <label className="checkbox-field">
-        <input type="checkbox" checked={p.remoteOk} onChange={(e) => set({ remoteOk: e.target.checked })} />
-        <span>Remote roles in Germany are fine</span>
-      </label>
+
       <label className="checkbox-field">
         <input type="checkbox" checked={p.permanentOnly} onChange={(e) => set({ permanentOnly: e.target.checked })} />
         <span>Permanent contracts only</span>

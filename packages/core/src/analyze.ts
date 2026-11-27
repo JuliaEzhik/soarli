@@ -1,4 +1,4 @@
-import { checkDealbreakers } from "./dealbreakers.ts";
+import { checkDealbreakers, normalizePreferences, prefsPromptBlock } from "./dealbreakers.ts";
 import { parseJobLocally } from "./parseLocal.ts";
 import { findLeaks, modeForParse, type Mode } from "./privacyRouter.ts";
 import { fitPrompt, parseJdPrompt, profileFactsPrompt } from "./prompts.ts";
@@ -32,10 +32,10 @@ export interface AnalyzeContext {
 export const MAX_CV_CHARS = 6000;
 
 /** Bump when parsing or scoring changes so cached on-device analyses are recomputed. */
-export const ANALYSIS_VERSION = 4;
+export const ANALYSIS_VERSION = 5;
 
 export function cvHash(cvText: string, prefs: Preferences): string {
-  return hashString(`v${ANALYSIS_VERSION}\n${cvText}\n${JSON.stringify(prefs)}`);
+  return hashString(`v${ANALYSIS_VERSION}\n${cvText}\n${JSON.stringify(normalizePreferences(prefs))}`);
 }
 
 function engineFor(where: Where): Engine {
@@ -73,7 +73,11 @@ export async function scoreFit(job: Job, parsed: ParsedJob, ctx: AnalyzeContext)
   const localFit = scoreFitLocally(cv, parsed, job);
   if (ctx.runner) {
     try {
-      const res = await ctx.runner.json("ONLY_ON_DEVICE", fitPrompt(cv, job, parsed, truncate(job.description, cfg.fitExcerptChars), ctx.dismissReasons ?? []), FIT_SCHEMA);
+      const res = await ctx.runner.json(
+        "ONLY_ON_DEVICE",
+        fitPrompt(cv, job, parsed, truncate(job.description, cfg.fitExcerptChars), ctx.dismissReasons ?? [], prefsPromptBlock(ctx.prefs)),
+        FIT_SCHEMA,
+      );
       if (res.where !== "LOCAL") throw new Error("Fit scoring must run on-device.");
       return { fit: coerceFit(res.data, localFit), where: "LOCAL", engine: "nano" };
     } catch {
@@ -91,16 +95,17 @@ export function triage(job: Job, ctx: AnalyzeContext): boolean {
   if (ctx.skipTriage || !ctx.runner) return true;
   const cfg = ctx.cfg ?? RC_DEFAULTS;
   const parsed = parseJobLocally(job);
-  if (checkDealbreakers(parsed, ctx.prefs).length) return false;
+  if (checkDealbreakers(parsed, ctx.prefs, job.description).length) return false;
   if (ctx.cvText.trim().length <= 50) return true;
   return scoreFitLocally(truncate(ctx.cvText, MAX_CV_CHARS), parsed, job).score >= cfg.triageMinScore;
 }
 
 export async function analyzeJob(job: Job, ctx: AnalyzeContext): Promise<Analysis> {
   const cfg = ctx.cfg ?? RC_DEFAULTS;
+  ctx = { ...ctx, prefs: normalizePreferences(ctx.prefs) };
   if (!triage(job, ctx)) ctx = { ...ctx, runner: null };
   const p = await parseJob(job, ctx);
-  const dealbreakers = checkDealbreakers(p.parsed, ctx.prefs);
+  const dealbreakers = checkDealbreakers(p.parsed, ctx.prefs, job.description);
   const hasCv = ctx.cvText.trim().length > 50;
   const f = hasCv
     ? await scoreFit(job, p.parsed, ctx)

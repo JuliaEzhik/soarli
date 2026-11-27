@@ -1,4 +1,4 @@
-import { clampIngestInterval, FEED_SOURCES, isGermanyOrRemote, truncate, type FeedConfig, type FetchText, type Job } from "../../../packages/core/src/index.ts";
+import { clampIngestInterval, FEED_SOURCES, isEuropeOrRemote, truncate, type FeedConfig, type FetchText, type Job } from "../../../packages/core/src/index.ts";
 
 export interface IngestFeed extends FeedConfig {
   subscribers?: string[];
@@ -44,7 +44,7 @@ export async function runIngest(opts: { store: IngestStore; fetchText: FetchText
     if (!source?.fetchNewJobs) continue;
     try {
       const jobs = (await source.fetchNewJobs(feed, opts.fetchText))
-        .filter((j) => isGermanyOrRemote(j.location))
+        .filter((j) => isEuropeOrRemote(j.location))
         .sort((a, b) => b.postedAt - a.postedAt)
         .slice(0, MAX_JOBS_PER_FEED)
         .map((j) => ({

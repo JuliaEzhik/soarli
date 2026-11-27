@@ -96,3 +96,14 @@ export function todayIso(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
+
+/** Local midnight for `now` (ms). */
+export function startOfLocalDay(now = new Date()): number {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+}
+
+/** Jobs the user added themselves always count; otherwise only posts from today. */
+export function isFreshJob(job: { postedAt: number; postedBy?: string }, now = new Date()): boolean {
+  if (job.postedBy === "user") return true;
+  return job.postedAt >= startOfLocalDay(now);
+}

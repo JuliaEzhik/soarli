@@ -41,7 +41,16 @@ export function AuthPanel({ demo }: { demo?: DemoCredentials }) {
   return (
     <div className="jw-auth">
       <section className="panel jw-auth-card">
-        <h1 className="panel-title">Jobwise</h1>
+        <p className="jw-eyebrow">
+          <span>Jobwise</span>
+          <span>On-device AI</span>
+          <span>Europe</span>
+        </p>
+        <h1 className="jw-display">
+          Find the job.
+          <br />
+          Keep your data.
+        </h1>
         <p className="panel-desc">Private-by-default job copilot. Your CV is analysed on your device with Gemini Nano; the cloud only sees what you approve.</p>
         <form
           className="form-stack"

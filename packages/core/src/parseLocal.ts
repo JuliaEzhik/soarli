@@ -177,10 +177,3 @@ export function parseJobLocally(input: { title?: string; company?: string; locat
   };
 }
 
-export function isGermanyOrRemote(location: string): boolean {
-  const l = location.toLowerCase();
-  if (!l) return false;
-  if (/germany|deutschland|\bde\b|dach/.test(l)) return true;
-  if (/remote/.test(l)) return !/\b(us|usa|united states|uk|united kingdom|india|canada|brazil|apac|latam)\b/.test(l);
-  return GERMAN_CITIES.some((c) => l.includes(c.toLowerCase()));
-}
