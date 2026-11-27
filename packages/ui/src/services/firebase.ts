@@ -23,7 +23,7 @@ export interface InitOptions {
   platform: Platform;
   firebaseConfig: FirebaseOptions;
   /**
-   * App Check attestation provider (web: ReCaptchaV3Provider). Omitted in the extension:
+   * App Check attestation provider (web: ReCaptchaEnterpriseProvider). Omitted in the extension:
    * MV3 forbids loading the reCAPTCHA script, so it relies on the debug token.
    */
   appCheckProvider?: AppCheckOptions["provider"];

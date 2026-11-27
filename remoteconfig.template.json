@@ -15,6 +15,11 @@
       "description": "Jobs below this local match score are moved to 'filtered out'.",
       "valueType": "NUMBER"
     },
+    "triageMinScore": {
+      "defaultValue": { "value": "40" },
+      "description": "Feed jobs whose local-rules score is below this are not sent to Gemini Nano.",
+      "valueType": "NUMBER"
+    },
     "ingestIntervalMinutes": {
       "defaultValue": { "value": "60" },
       "description": "Feed polling interval. Clamped to at least 60 minutes in code.",

@@ -5,6 +5,7 @@ import {
   buildAnonymizedProfile,
   buildCloudPreview,
   checkDealbreakers,
+  DEFAULT_PREFERENCES,
   coerceParsedJob,
   detectContractType,
   detectGermanLevel,
@@ -18,6 +19,7 @@ import {
   modeForParse,
   parseJobLocally,
   postedAgo,
+  RC_DEFAULTS,
   readRoutingConfig,
   scoreFitLocally,
   verifyHrContact,
@@ -205,5 +207,41 @@ describe("analysis pipeline", () => {
     const { facts } = await extractFacts(CV, runner);
     expect(facts.roleFamily).toBe("");
     expect(facts.skills).toEqual(["SQL"]);
+  });
+});
+
+describe("local fit scoring relevance", () => {
+  const cv = readFileSync(new URL("../../../demo/cv_demo.txt", import.meta.url), "utf8");
+  const job = (title: string, description: string) => ({ id: title, sourceId: "web", title, company: "Acme", location: "Berlin", url: "", description, postedAt: 0 });
+  const score = (title: string, description: string) => {
+    const j = job(title, description);
+    return scoreFitLocally(cv, parseJobLocally(j), j).score;
+  };
+
+  it("keeps unrelated or empty postings below the match bar", () => {
+    expect(score("[Sharin - Test]", "Test")).toBeLessThan(RC_DEFAULTS.minMatchScore);
+    expect(score("Account Executive DACH", "Sell our SaaS to mid-market customers. Salesforce, HubSpot.")).toBeLessThan(RC_DEFAULTS.minMatchScore);
+    expect(score("Senior Backend Engineer (Go)", "Go, Kubernetes, PostgreSQL, Python, gRPC.")).toBeLessThan(RC_DEFAULTS.minMatchScore);
+  });
+
+  it("scores a matching analytics role above the bar", () => {
+    expect(score("Senior Data Analyst", "SQL, BigQuery, Python, dbt and Looker dashboards for marketplace KPIs.")).toBeGreaterThanOrEqual(70);
+  });
+});
+
+describe("local fit scoring evidence", () => {
+  const cv = readFileSync(new URL("../../../demo/cv_demo.txt", import.meta.url), "utf8");
+  it("doesn't pass a non-analytics role that only mentions SQL", () => {
+    const j = { id: "a", sourceId: "web", title: "Business Audit Manager", company: "Acme", location: "Berlin", url: "", description: "Lead internal audits. Basic SQL and Excel.", postedAt: 0 };
+    expect(scoreFitLocally(cv, parseJobLocally(j), j).score).toBeLessThan(RC_DEFAULTS.minMatchScore);
+  });
+});
+
+describe("country-wide locations", () => {
+  it("treats 'Germany' as location-flexible when remote is OK", () => {
+    const parsed = parseJobLocally({ title: "Senior Data Analyst", company: "FINN", location: "Germany", description: "SQL" });
+    const prefs = { ...DEFAULT_PREFERENCES, cities: ["Berlin"], remoteOk: true };
+    expect(checkDealbreakers(parsed, prefs)).toEqual([]);
+    expect(checkDealbreakers(parsed, { ...prefs, remoteOk: false }).map((h) => h.rule)).toEqual(["city"]);
   });
 });

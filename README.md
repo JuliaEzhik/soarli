@@ -162,8 +162,9 @@ npx -y firebase-tools@latest deploy --only firestore,remoteconfig
 In the Firebase console:
 
 - **Authentication:** enable Email/Password and Anonymous.
-- **App Check:** register the web app with reCAPTCHA v3 and put its site key in `VITE_RECAPTCHA_SITE_KEY`, or use debug tokens:
-  - Add a debug token under *App Check → Apps → Manage debug tokens* and set it as `VITE_APPCHECK_DEBUG_TOKEN` in `.env`. It is gitignored; never commit it.
+- **App Check:**
+  - Hosted web app: create a reCAPTCHA Enterprise score key for your Hosting domains (`gcloud recaptcha keys create --web --integration-type=score --domains=…`), register it for the web app under *App Check → Apps*, and set it as `VITE_RECAPTCHA_ENTERPRISE_KEY`.
+  - Local dev and the extension: add a debug token under *App Check → Apps → Manage debug tokens* and set it as `VITE_APPCHECK_DEBUG_TOKEN` in `.env`. It is gitignored; never commit it. Production web builds and the public extension zip don't include it.
   - Enforce App Check for **Firebase AI Logic**.
 
 **Seed the demo** (creates the demo user, company feeds and fictional jobs):
@@ -199,7 +200,7 @@ The extension asks for these permissions:
 
 There are no host permissions and no content scripts, so it reads nothing in the background.
 
-The extension uses `firebase/auth/web-extension` and the App Check debug provider, because MV3 doesn't allow loading the reCAPTCHA script. On first run it logs a debug token in the side panel console; register it in App Check.
+The extension uses `firebase/auth/web-extension` and the App Check debug provider, because MV3 doesn't allow loading the reCAPTCHA script. Your local build (`apps/extension/dist`) uses `VITE_APPCHECK_DEBUG_TOKEN` from `.env`. The downloadable zip has no token; on first run it logs a generated debug token in the side panel console, which the project owner registers in App Check.
 
 **Deploy:** `npm run deploy` builds everything and deploys Hosting (the web app plus `/jobwise-extension.zip`), the Firestore rules and the Remote Config template.
 

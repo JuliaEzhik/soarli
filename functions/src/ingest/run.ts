@@ -47,7 +47,15 @@ export async function runIngest(opts: { store: IngestStore; fetchText: FetchText
         .filter((j) => isGermanyOrRemote(j.location))
         .sort((a, b) => b.postedAt - a.postedAt)
         .slice(0, MAX_JOBS_PER_FEED)
-        .map((j) => ({ ...j, feedId: feed.id, description: truncate(j.description, 20000), postedBy: "ingest" as const }));
+        .map((j) => ({
+          ...j,
+          feedId: feed.id,
+          title: truncate(j.title, 200),
+          company: truncate(j.company, 160),
+          location: truncate(j.location, 160),
+          description: truncate(j.description, 20000),
+          postedBy: "ingest" as const,
+        }));
       summary.fetched += jobs.length;
       const seen = await opts.store.existingIds(jobs.map((j) => j.id));
       const fresh = jobs.filter((j) => !seen.has(j.id));

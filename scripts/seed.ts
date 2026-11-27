@@ -16,7 +16,7 @@ let feeds = 0;
 for (const f of SEED_FEEDS) {
   const ref = doc(db, "feeds", f.id);
   if ((await getDoc(ref)).exists()) continue;
-  await setDoc(ref, { ...JSON.parse(JSON.stringify(f)), subscribers: [user.uid], addedBy: user.uid, createdAt: serverTimestamp() });
+  await setDoc(ref, { ...JSON.parse(JSON.stringify(f)), subscribers: f.enabled ? [user.uid] : [], addedBy: user.uid, createdAt: serverTimestamp() });
   feeds++;
 }
 

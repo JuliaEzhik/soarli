@@ -12,6 +12,26 @@ const ROLE_FAMILIES: Array<[RegExp, string]> = [
   [/designer/i, "product design"],
 ];
 
+/** Role families close enough that skills transfer. */
+const ADJACENT: Record<string, string[]> = {
+  "data & product analytics": ["analytics engineering", "data science", "data engineering"],
+  "analytics engineering": ["data & product analytics", "data engineering"],
+  "data engineering": ["analytics engineering", "data science", "software engineering"],
+  "data science": ["data & product analytics", "data engineering"],
+  "software engineering": ["data engineering"],
+};
+
+export function roleFamilyOf(title: string): string | null {
+  return ROLE_FAMILIES.find(([re]) => re.test(title))?.[1] ?? (/\banaly(st|tics)\b/i.test(title) ? "data & product analytics" : null);
+}
+
+function familyAdjustment(cvFamily: string, jobTitle: string): number {
+  const jobFamily = roleFamilyOf(jobTitle);
+  if (!jobFamily) return -22;
+  if (jobFamily === cvFamily) return 6;
+  return ADJACENT[cvFamily]?.includes(jobFamily) ? -6 : -30;
+}
+
 /** Domains rather than tools; the anonymized profile lists tools, like "Python, Spark, dbt". */
 const CATEGORY_SKILLS = new Set(["Product analytics", "Data quality", "KPI dashboards", "Stakeholder", "Agile", "Marketplace", "ETL", "Data modeling"]);
 
@@ -61,11 +81,12 @@ export function scoreFitLocally(cvText: string, parsed: ParsedJob, job: Pick<Job
   const matched = jdSkills.filter((s) => cvSkills.has(s.toLowerCase()));
   const missing = jdSkills.filter((s) => !cvSkills.has(s.toLowerCase()));
 
-  const ratio = jdSkills.length ? matched.length / jdSkills.length : 0.5;
+  // A posting that names only one or two of your skills is weak evidence; full credit needs ≥ 4.
+  const ratio = jdSkills.length ? matched.length / Math.max(jdSkills.length, 4) : 0.2;
   const mine = seniorityFromYears(facts.years);
   const gap = parsed.seniority === "unknown" ? 0 : RANK[parsed.seniority] - RANK[mine];
   const seniorityAdj = gap === 0 ? 8 : gap === 1 || gap === -1 ? 0 : -15;
-  const score = clampScore(32 + 58 * ratio + seniorityAdj);
+  const score = clampScore(30 + 56 * ratio + seniorityAdj + familyAdjustment(facts.roleFamily, job.title));
 
   const track = TRACK_LABEL[parsed.seniority === "unknown" ? mine : parsed.seniority];
   const fitSummary = matched.length

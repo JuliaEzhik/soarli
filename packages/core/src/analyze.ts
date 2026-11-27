@@ -25,12 +25,17 @@ export interface AnalyzeContext {
   allowCloudParse?: boolean;
   online?: boolean;
   dismissReasons?: string[];
+  /** Jobs the user brought in explicitly always get the on-device model. */
+  skipTriage?: boolean;
 }
 
 export const MAX_CV_CHARS = 6000;
 
+/** Bump when parsing or scoring changes so cached on-device analyses are recomputed. */
+export const ANALYSIS_VERSION = 4;
+
 export function cvHash(cvText: string, prefs: Preferences): string {
-  return hashString(`${cvText}\n${JSON.stringify(prefs)}`);
+  return hashString(`v${ANALYSIS_VERSION}\n${cvText}\n${JSON.stringify(prefs)}`);
 }
 
 function engineFor(where: Where): Engine {
@@ -78,8 +83,22 @@ export async function scoreFit(job: Job, parsed: ParsedJob, ctx: AnalyzeContext)
   return { fit: localFit, where: "LOCAL", engine: "rules" };
 }
 
+/**
+ * Cheap local triage: feed jobs that already fail a dealbreaker or score far below the bar
+ * are answered by local rules only, so Gemini Nano is spent on promising jobs.
+ */
+export function triage(job: Job, ctx: AnalyzeContext): boolean {
+  if (ctx.skipTriage || !ctx.runner) return true;
+  const cfg = ctx.cfg ?? RC_DEFAULTS;
+  const parsed = parseJobLocally(job);
+  if (checkDealbreakers(parsed, ctx.prefs).length) return false;
+  if (ctx.cvText.trim().length <= 50) return true;
+  return scoreFitLocally(truncate(ctx.cvText, MAX_CV_CHARS), parsed, job).score >= cfg.triageMinScore;
+}
+
 export async function analyzeJob(job: Job, ctx: AnalyzeContext): Promise<Analysis> {
   const cfg = ctx.cfg ?? RC_DEFAULTS;
+  if (!triage(job, ctx)) ctx = { ...ctx, runner: null };
   const p = await parseJob(job, ctx);
   const dealbreakers = checkDealbreakers(p.parsed, ctx.prefs);
   const hasCv = ctx.cvText.trim().length > 50;

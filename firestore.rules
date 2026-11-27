@@ -61,7 +61,7 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn()
         && request.resource.data.addedBy == request.auth.uid
-        && request.resource.data.subscribers == [request.auth.uid]
+        && (request.resource.data.subscribers == [request.auth.uid] || request.resource.data.subscribers == [])
         && request.resource.data.type in ['greenhouse', 'lever', 'personio', 'rss']
         && str(request.resource.data.company, 120)
         && (!('token' in request.resource.data) || str(request.resource.data.token, 120))

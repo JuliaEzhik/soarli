@@ -8,6 +8,9 @@ import { EMPTY_PROFILE } from "../services/profile.ts";
 import { useJobwise } from "../state/JobwiseProvider.tsx";
 import { WhereBadge } from "./Badge.tsx";
 
+/** Preferences of the fictional demo candidate (demo/cv_demo.txt). */
+const DEMO_PREFS: Preferences = { salaryFloor: 65000, permanentOnly: true, needsVisaSponsorship: false, germanLevel: "B1", cities: ["Berlin"], remoteOk: true };
+
 const GERMAN: GermanLevel[] = ["none", "A1", "A2", "B1", "B2", "C1", "C2", "native"];
 
 export function SettingsView({ feeds }: { feeds: FeedDoc[] }) {
@@ -30,12 +33,12 @@ function CvSection() {
   const [busy, setBusy] = useState(false);
   const [paste, setPaste] = useState("");
 
-  async function importText(text: string, fileName: string) {
+  async function importText(text: string, fileName: string, prefs?: Preferences) {
     if (text.trim().length < 50) return toast("That CV looks empty. Try another file or paste the text.", "error");
     setBusy(true);
     try {
       const { facts, engine } = await extractFacts(text, device === "available" ? runner : null);
-      await updateProfile({ cvText: text, cvFileName: fileName, facts, factsEngine: engine === "nano" ? "nano" : "rules" });
+      await updateProfile({ cvText: text, cvFileName: fileName, facts, factsEngine: engine === "nano" ? "nano" : "rules", ...(prefs ? { prefs } : {}) });
       toast("CV imported. It stays on this device.", "success");
       setPaste("");
     } finally {
@@ -70,8 +73,8 @@ function CvSection() {
             }}
           />
         </label>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => importText(demoCv, "cv_demo.txt (fictional)")}>
-          Use demo CV
+        <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => importText(demoCv, "cv_demo.txt (fictional)", DEMO_PREFS)}>
+          Use demo CV &amp; preferences
         </button>
       </div>
       <label className="field">

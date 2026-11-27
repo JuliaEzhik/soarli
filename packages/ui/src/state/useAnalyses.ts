@@ -61,6 +61,7 @@ export function useAnalyses(jobs: Job[]): { analyses: Record<string, Analysis>; 
             allowCloudParse: p.allowCloudParse,
             online: o,
             dismissReasons: p.dismissals.map((d) => d.reason).filter(Boolean),
+            skipTriage: job.postedBy === "user" || job.postedBy === "employer",
           });
           if (analysis.cvHash !== hashRef.current) continue;
           await saveAnalysis(services.local, analysis);

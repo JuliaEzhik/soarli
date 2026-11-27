@@ -133,7 +133,7 @@ export function StepModal({
               <label className="field">
                 <span className="field-label">{T.step_meeting_url}</span>
                 <span className="field-hint">{T.step_meeting_url_hint}</span>
-                <input className="input" type="url" maxLength={500} placeholder="https://meet.google.com/…" value={meeting} onChange={(e) => setMeeting(e.target.value)} />
+                <input className="input" type="text" inputMode="url" autoComplete="url" maxLength={500} placeholder="https://meet.google.com/…" value={meeting} onChange={(e) => setMeeting(e.target.value)} />
               </label>
               <label className="field">
                 <span className="field-label">{T.step_description}</span>

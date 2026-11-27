@@ -40,6 +40,7 @@ export function AnalyzePage() {
         allowCloudParse: profile.allowCloudParse,
         online,
         dismissReasons: profile.dismissals.map((d) => d.reason).filter(Boolean),
+        skipTriage: true,
       });
       setState({ status: "done", job, analysis });
     } catch (e) {

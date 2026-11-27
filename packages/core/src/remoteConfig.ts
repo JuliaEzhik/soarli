@@ -6,6 +6,8 @@ export interface RoutingConfig {
   fitExcerptChars: number;
   /** Jobs below this local match score are hidden from "New positions". */
   minMatchScore: number;
+  /** Feed jobs whose local-rules score is below this skip Gemini Nano (saves the on-device model for promising jobs). */
+  triageMinScore: number;
   /** Hourly ingest by default; values below 60 are clamped to 60. */
   ingestIntervalMinutes: number;
   /** Cloud fallback model for hybrid calls. */
@@ -18,6 +20,7 @@ export const RC_DEFAULTS: RoutingConfig = {
   maxOnDeviceJdChars: 12000,
   fitExcerptChars: 3500,
   minMatchScore: 55,
+  triageMinScore: 40,
   ingestIntervalMinutes: 60,
   cloudModel: "gemini-3.5-flash-lite",
   researchModel: "gemini-3.8-flash",
@@ -42,6 +45,7 @@ export function readRoutingConfig(get: (key: keyof RoutingConfig) => string | nu
     maxOnDeviceJdChars: num("maxOnDeviceJdChars"),
     fitExcerptChars: num("fitExcerptChars"),
     minMatchScore: num("minMatchScore"),
+    triageMinScore: num("triageMinScore"),
     ingestIntervalMinutes: clampIngestInterval(num("ingestIntervalMinutes")),
     cloudModel: str("cloudModel"),
     researchModel: str("researchModel"),

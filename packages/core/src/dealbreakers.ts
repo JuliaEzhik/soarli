@@ -43,7 +43,8 @@ export function checkDealbreakers(job: ParsedJob, prefs: Preferences): Dealbreak
     const wanted = prefs.cities.map((c) => canonicalCity(c).toLowerCase());
     const loc = job.location.toLowerCase();
     const cityOk = wanted.some((c) => loc.includes(c)) || (loc && wanted.some((c) => canonicalCity(job.location).toLowerCase().includes(c)));
-    const remoteOk = prefs.remoteOk && job.remote === "remote";
+    const countryWide = /^\s*(germany|deutschland|de|dach|remote[^a-z]*(germany|de)?)\s*$/i.test(job.location);
+    const remoteOk = prefs.remoteOk && (job.remote === "remote" || countryWide);
     if (!cityOk && !remoteOk && loc) {
       hits.push({ rule: "city", reason: `Location ${job.location} is not in your cities` });
     }

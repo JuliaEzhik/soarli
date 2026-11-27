@@ -82,9 +82,11 @@ export function JobCardBody({
           <CopyButton text={card.linkedinMessage} />
         </div>
       )}
-      <p className="jw-card-match">
-        🎯 Match: {card.matchScore}% <WhereBadge where={card.matchBy} engine={fitEngine} />
-      </p>
+      {card.matchScore > 0 && (
+        <p className="jw-card-match">
+          🎯 Match: {card.matchScore}% <WhereBadge where={card.matchBy} engine={fitEngine} />
+        </p>
+      )}
     </div>
   );
 }
