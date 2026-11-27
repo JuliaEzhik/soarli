@@ -1,11 +1,11 @@
-import { jobFromUserInput } from "@jobwise/core";
+import { jobFromUserInput } from "@soarli/core";
 import { useMemo, useState } from "react";
 import { saveUserJob } from "../services/data.ts";
-import { useJobwise } from "../state/JobwiseProvider.tsx";
+import { useSoarli } from "../state/SoarliProvider.tsx";
 
 /** Manual add from LinkedIn, XING or any platform: paste a link and/or the job text. We never fetch or scrape those sites. */
 export function AddJobModal({ onClose, initial }: { onClose: () => void; initial?: { url?: string; text?: string; pageTitle?: string } }) {
-  const { registry, services, user, toast } = useJobwise();
+  const { registry, services, user, toast } = useSoarli();
   const [url, setUrl] = useState(initial?.url ?? "");
   const [text, setText] = useState(initial?.text ?? "");
   const [picked, setPicked] = useState<string>("auto");

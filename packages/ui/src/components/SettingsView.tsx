@@ -12,14 +12,14 @@ import {
   type GermanLevel,
   type Preferences,
   type RemotePreference,
-} from "@jobwise/core";
+} from "@soarli/core";
 import { useState } from "react";
 import demoCv from "../../../../demo/cv_demo.txt?raw";
 import { approveCloudParse } from "../services/cloud.ts";
 import { extractCvText } from "../services/cvImport.ts";
 import { addFeed, setFeedSubscription, type FeedDoc } from "../services/data.ts";
 import { EMPTY_PROFILE } from "../services/profile.ts";
-import { useJobwise } from "../state/JobwiseProvider.tsx";
+import { useSoarli } from "../state/SoarliProvider.tsx";
 import { WhereBadge } from "./Badge.tsx";
 
 /** Preferences of the fictional demo candidate (demo/cv_demo.txt). */
@@ -77,7 +77,7 @@ export function SettingsView({ feeds }: { feeds: FeedDoc[] }) {
 }
 
 function CvSection() {
-  const ctx = useJobwise();
+  const ctx = useSoarli();
   const { profile, updateProfile, runner, device, toast } = ctx;
   const [busy, setBusy] = useState(false);
   const [paste, setPaste] = useState("");
@@ -147,7 +147,7 @@ function CvSection() {
 }
 
 function PrefsSection() {
-  const { profile, updateProfile } = useJobwise();
+  const { profile, updateProfile } = useSoarli();
   const p = profile.prefs;
   const set = (patch: Partial<Preferences>) =>
     updateProfile((prev) => {
@@ -246,7 +246,7 @@ function PrefsSection() {
           </select>
         </label>
         <label className="field">
-          <span className="field-label">How should Jobwise address you?</span>
+          <span className="field-label">How should Soarli address you?</span>
           <select className="input" value={p.gender ?? "unspecified"} onChange={(e) => set({ gender: e.target.value as Gender })}>
             {GENDERS.map((g) => (
               <option key={g.value} value={g.value}>
@@ -270,7 +270,7 @@ function PrefsSection() {
 }
 
 function AiSection() {
-  const ctx = useJobwise();
+  const ctx = useSoarli();
   const { device, downloadProgress, enableDevice, profile, updateProfile } = ctx;
   const label: Record<string, string> = {
     available: "Gemini Nano is ready on this device.",
@@ -303,7 +303,7 @@ function AiSection() {
       </label>
       {ctx.services.platform === "web" && (
         <p className="field-hint">
-          Chrome extension: <a href="/jobwise-extension.zip">download</a>, unzip, then load it at chrome://extensions → Developer mode → Load unpacked.
+          Chrome extension: <a href="/soarli-extension.zip">download</a>, unzip, then load it at chrome://extensions → Developer mode → Load unpacked.
         </p>
       )}
     </section>
@@ -311,7 +311,7 @@ function AiSection() {
 }
 
 function FeedsSection({ feeds }: { feeds: FeedDoc[] }) {
-  const { services, user, toast } = useJobwise();
+  const { services, user, toast } = useSoarli();
   const [type, setType] = useState<FeedType>("greenhouse");
   const [company, setCompany] = useState("");
   const [value, setValue] = useState("");
@@ -396,7 +396,7 @@ function FeedsSection({ feeds }: { feeds: FeedDoc[] }) {
 }
 
 function PlatformsSection() {
-  const { registry, profile, updateProfile } = useJobwise();
+  const { registry, profile, updateProfile } = useSoarli();
   const [name, setName] = useState("");
   const [icon, setIcon] = useState("🔗");
   const [domain, setDomain] = useState("");
@@ -450,7 +450,7 @@ function PlatformsSection() {
 }
 
 function DismissalsSection() {
-  const { profile, updateProfile } = useJobwise();
+  const { profile, updateProfile } = useSoarli();
   if (!profile.dismissals.length) return null;
   return (
     <section className="panel jw-settings-section">
@@ -474,7 +474,7 @@ function DismissalsSection() {
 }
 
 function DangerSection() {
-  const { services, updateProfile, toast } = useJobwise();
+  const { services, updateProfile, toast } = useSoarli();
   return (
     <section className="panel jw-settings-section">
       <h2 className="panel-title">Local data</h2>

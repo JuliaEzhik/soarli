@@ -71,7 +71,7 @@ export async function runIngest(opts: { store: IngestStore; fetchText: FetchText
 }
 
 export const fetchTextWithTimeout: FetchText = async (url) => {
-  const res = await fetch(url, { headers: { "User-Agent": "JobwiseIngest/0.1 (+https://github.com/)", Accept: "application/json, application/xml, text/xml, */*" }, signal: AbortSignal.timeout(20_000) });
+  const res = await fetch(url, { headers: { "User-Agent": "SoarliIngest/0.1 (+https://github.com/)", Accept: "application/json, application/xml, text/xml, */*" }, signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   return res.text();
 };

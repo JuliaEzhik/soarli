@@ -1,4 +1,4 @@
-import type { Analysis, DealbreakerHit, Engine, JobCardSnapshot, JobSource, Where } from "@jobwise/core";
+import type { Analysis, DealbreakerHit, Engine, JobCardSnapshot, JobSource, Where } from "@soarli/core";
 import { useState, type ReactNode } from "react";
 import { WhereBadge } from "./Badge.tsx";
 

@@ -1,4 +1,4 @@
-import { createDefaultRegistry, RC_DEFAULTS, type CloudPreview, type RoutingConfig, type SourceRegistry } from "@jobwise/core";
+import { createDefaultRegistry, RC_DEFAULTS, type CloudPreview, type RoutingConfig, type SourceRegistry } from "@soarli/core";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PrivacyModal } from "../components/PrivacyModal.tsx";
@@ -7,7 +7,7 @@ import { loadRoutingConfig, type Services } from "../services/firebase.ts";
 import { EMPTY_PROFILE, loadProfile, saveProfile, type LocalProfile } from "../services/profile.ts";
 import { deviceStatus, FirebaseRunner, type DeviceStatus } from "../services/runner.ts";
 
-export interface JobwiseContext {
+export interface SoarliContext {
   services: Services;
   user: User | null;
   authReady: boolean;
@@ -26,15 +26,15 @@ export interface JobwiseContext {
   toast(text: string, kind?: ToastItem["kind"]): void;
 }
 
-const Ctx = createContext<JobwiseContext | null>(null);
+const Ctx = createContext<SoarliContext | null>(null);
 
-export function useJobwise(): JobwiseContext {
+export function useSoarli(): SoarliContext {
   const c = useContext(Ctx);
-  if (!c) throw new Error("useJobwise must be used inside <JobwiseProvider>");
+  if (!c) throw new Error("useSoarli must be used inside <SoarliProvider>");
   return c;
 }
 
-export function JobwiseProvider({ services, children }: { services: Services; children: ReactNode }) {
+export function SoarliProvider({ services, children }: { services: Services; children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<LocalProfile>(EMPTY_PROFILE);
@@ -111,7 +111,7 @@ export function JobwiseProvider({ services, children }: { services: Services; ch
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4500);
   }, []);
 
-  const value: JobwiseContext = {
+  const value: SoarliContext = {
     services,
     user,
     authReady,

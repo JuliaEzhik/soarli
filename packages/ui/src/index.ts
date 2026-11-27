@@ -7,4 +7,4 @@ export { initFirebase, loadRoutingConfig, type InitOptions, type Platform, type 
 export { chromeStorageStore, indexedDbStore, type LocalStore } from "./services/localStore.ts";
 export { createApplicationDoc, saveUserJob } from "./services/data.ts";
 export { loadAnalysis, saveAnalysis } from "./services/profile.ts";
-export { JobwiseProvider, useJobwise, type JobwiseContext } from "./state/JobwiseProvider.tsx";
+export { SoarliProvider, useSoarli, type SoarliContext } from "./state/SoarliProvider.tsx";

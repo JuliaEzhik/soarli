@@ -10,9 +10,9 @@ import {
   researchPrompt,
   type Job,
   type ParsedJob,
-} from "@jobwise/core";
+} from "@soarli/core";
 import type { ChatSession } from "firebase/ai";
-import type { JobwiseContext } from "../state/JobwiseProvider.tsx";
+import type { SoarliContext } from "../state/SoarliProvider.tsx";
 import type { GroundedResult } from "./runner.ts";
 
 export class CloudDeclined extends Error {
@@ -21,22 +21,22 @@ export class CloudDeclined extends Error {
   }
 }
 
-export function anonymizedProfile(ctx: Pick<JobwiseContext, "profile">): string {
+export function anonymizedProfile(ctx: Pick<SoarliContext, "profile">): string {
   const facts = ctx.profile.facts ?? extractProfileFacts(ctx.profile.cvText);
   return buildAnonymizedProfile(facts);
 }
 
-function leakCtx(ctx: Pick<JobwiseContext, "profile">) {
+function leakCtx(ctx: Pick<SoarliContext, "profile">) {
   return { cvText: ctx.profile.cvText, salaryFloor: ctx.profile.prefs.salaryFloor, needsVisa: ctx.profile.prefs.needsVisaSponsorship };
 }
 
-async function gate(ctx: JobwiseContext, preview: ReturnType<typeof buildCloudPreview>) {
+async function gate(ctx: SoarliContext, preview: ReturnType<typeof buildCloudPreview>) {
   if (!ctx.online) throw new Error("You're offline. Cloud features need a connection; on-device features keep working.");
   if (!(await ctx.approve(preview))) throw new CloudDeclined();
   assertCloudSafe(preview);
 }
 
-export async function researchCompany(ctx: JobwiseContext, company: string, role: string): Promise<GroundedResult> {
+export async function researchCompany(ctx: SoarliContext, company: string, role: string): Promise<GroundedResult> {
   const prompt = researchPrompt(company, role);
   await gate(
     ctx,
@@ -56,7 +56,7 @@ export async function researchCompany(ctx: JobwiseContext, company: string, role
   return ctx.runner.grounded(prompt);
 }
 
-export async function cloudLinkedInMessage(ctx: JobwiseContext, job: Pick<Job, "title" | "company">, parsed: Pick<ParsedJob, "language" | "hrContact">): Promise<string> {
+export async function cloudLinkedInMessage(ctx: SoarliContext, job: Pick<Job, "title" | "company">, parsed: Pick<ParsedJob, "language" | "hrContact">): Promise<string> {
   const anon = anonymizedProfile(ctx);
   const first = parsed.hrContact?.name.split(" ")[0] ?? "";
   const prompt = cloudMessagePrompt(anon, job, parsed.language, first);
@@ -78,7 +78,7 @@ export async function cloudLinkedInMessage(ctx: JobwiseContext, job: Pick<Job, "
   return (await ctx.runner.text("ONLY_IN_CLOUD", prompt)).text.trim();
 }
 
-export async function compareJobs(ctx: JobwiseContext, jobs: Array<Pick<Job, "title" | "company" | "location"> & { skills: string[]; score: number }>): Promise<string> {
+export async function compareJobs(ctx: SoarliContext, jobs: Array<Pick<Job, "title" | "company" | "location"> & { skills: string[]; score: number }>): Promise<string> {
   const anon = anonymizedProfile(ctx);
   const prompt = compareJobsPrompt(anon, jobs);
   await gate(
@@ -98,7 +98,7 @@ export async function compareJobs(ctx: JobwiseContext, jobs: Array<Pick<Job, "ti
   return (await ctx.runner.text("ONLY_IN_CLOUD", prompt)).text;
 }
 
-export async function startInterviewPrep(ctx: JobwiseContext, job: { title: string; company: string }): Promise<ChatSession> {
+export async function startInterviewPrep(ctx: SoarliContext, job: { title: string; company: string }): Promise<ChatSession> {
   const anon = anonymizedProfile(ctx);
   const system = interviewPrepSystem(anon, job);
   await gate(
@@ -119,7 +119,7 @@ export async function startInterviewPrep(ctx: JobwiseContext, job: { title: stri
   return ctx.runner.chat(system);
 }
 
-export async function jdQualityHints(ctx: JobwiseContext, jd: { title: string; description: string; salaryBand: string; contractType: string }): Promise<string> {
+export async function jdQualityHints(ctx: SoarliContext, jd: { title: string; description: string; salaryBand: string; contractType: string }): Promise<string> {
   const prompt = jdQualityPrompt(jd);
   await gate(
     ctx,
@@ -139,7 +139,7 @@ export async function jdQualityHints(ctx: JobwiseContext, jd: { title: string; d
 }
 
 /** One-time approval for parsing public postings in the cloud when Gemini Nano isn't available. */
-export async function approveCloudParse(ctx: JobwiseContext, example?: Job): Promise<boolean> {
+export async function approveCloudParse(ctx: SoarliContext, example?: Job): Promise<boolean> {
   try {
     await gate(
       ctx,

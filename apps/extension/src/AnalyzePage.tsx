@@ -1,5 +1,5 @@
-import { analyzeJob, buildCardSnapshot, createApplication, jobFromUserInput, type Analysis, type Job } from "@jobwise/core";
-import { createApplicationDoc, JobCard, useJobwise } from "@jobwise/ui";
+import { analyzeJob, buildCardSnapshot, createApplication, jobFromUserInput, type Analysis, type Job } from "@soarli/core";
+import { createApplicationDoc, JobCard, useSoarli } from "@soarli/ui";
 import { useState } from "react";
 
 interface PageCapture {
@@ -16,7 +16,7 @@ function capturePage(): PageCapture {
 }
 
 export function AnalyzePage() {
-  const ctx = useJobwise();
+  const ctx = useSoarli();
   const { registry, profile, runner, cfg, online, services, user, toast } = ctx;
   const [state, setState] = useState<{ status: "idle" | "busy" | "done" | "error"; job?: Job; analysis?: Analysis; error?: string }>({ status: "idle" });
   const [saved, setSaved] = useState(false);
@@ -48,7 +48,7 @@ export function AnalyzePage() {
       setState({
         status: "error",
         error: /Cannot access|permission|activeTab/i.test(msg)
-          ? "Chrome needs you to click the Jobwise toolbar icon (or press Alt+Shift+J) on the job page first. Then press Analyze again."
+          ? "Chrome needs you to click the Soarli toolbar icon (or press Alt+Shift+J) on the job page first. Then press Analyze again."
           : msg,
       });
     }

@@ -1,6 +1,6 @@
 import { createUserWithEmailAndPassword, signInAnonymously, signInWithEmailAndPassword } from "firebase/auth";
 import { useState } from "react";
-import { useJobwise } from "../state/JobwiseProvider.tsx";
+import { useSoarli } from "../state/SoarliProvider.tsx";
 
 export interface DemoCredentials {
   email: string;
@@ -8,7 +8,7 @@ export interface DemoCredentials {
 }
 
 export function AuthPanel({ demo }: { demo?: DemoCredentials }) {
-  const { services } = useJobwise();
+  const { services } = useSoarli();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<"in" | "up">("in");
@@ -42,7 +42,7 @@ export function AuthPanel({ demo }: { demo?: DemoCredentials }) {
     <div className="jw-auth">
       <section className="panel jw-auth-card">
         <p className="jw-eyebrow">
-          <span>Jobwise</span>
+          <span>Soarli</span>
           <span>On-device AI</span>
           <span>Europe</span>
         </p>

@@ -1,4 +1,4 @@
-import { parseModelJson, type Mode, type ModelRunner, type RoutingConfig, type Where } from "@jobwise/core";
+import { parseModelJson, type Mode, type ModelRunner, type RoutingConfig, type Where } from "@soarli/core";
 import {
   getGenerativeModel,
   InferenceMode,

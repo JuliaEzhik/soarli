@@ -1,8 +1,8 @@
-import { newId, type ContractType, type Job } from "@jobwise/core";
+import { newId, type ContractType, type Job } from "@soarli/core";
 import { useEffect, useState } from "react";
 import { CloudDeclined, jdQualityHints } from "../services/cloud.ts";
 import { postPublicJob, subscribeDirectApplications } from "../services/data.ts";
-import { useJobwise } from "../state/JobwiseProvider.tsx";
+import { useSoarli } from "../state/SoarliProvider.tsx";
 import { WhereBadge } from "./Badge.tsx";
 import { SimpleMarkdown } from "./SimpleMarkdown.tsx";
 
@@ -16,7 +16,7 @@ const CONTRACTS: Array<[ContractType, string]> = [
 
 /** Minimal employer side: post a job (appears live in candidate feeds) and get cloud JD quality hints. No candidate ranking. */
 export function EmployerView({ jobs }: { jobs: Job[] }) {
-  const ctx = useJobwise();
+  const ctx = useSoarli();
   const { services, user, toast } = ctx;
   const empty = { company: "", title: "", description: "", salaryBand: "", location: "", contractType: "permanent" as ContractType, applyUrl: "", directApply: false };
   const [f, setF] = useState(empty);
@@ -156,7 +156,7 @@ export function EmployerView({ jobs }: { jobs: Job[] }) {
 }
 
 function DirectInbox({ jobId }: { jobId: string }) {
-  const { services } = useJobwise();
+  const { services } = useSoarli();
   const [rows, setRows] = useState<Array<{ id: string; note: string; cvText: string; contact: string }>>([]);
   useEffect(() => subscribeDirectApplications(services.db, jobId, setRows), [services.db, jobId]);
   return (

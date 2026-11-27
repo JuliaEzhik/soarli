@@ -1,12 +1,12 @@
-import type { Application, Job } from "@jobwise/core";
+import type { Application, Job } from "@soarli/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import seedJobs from "../../../../demo/jobs_seed.json";
 import { seedPublicJobs, subscribeApplications, subscribeFeeds, subscribePublicJobs, subscribeUserJobs, type FeedDoc } from "../services/data.ts";
-import { useJobwise } from "./JobwiseProvider.tsx";
+import { useSoarli } from "./SoarliProvider.tsx";
 
 /** Live Firestore data for the signed-in user: public feed + private manual jobs + feeds + tracker. */
-export function useJobwiseData() {
-  const { services, user, toast } = useJobwise();
+export function useSoarliData() {
+  const { services, user, toast } = useSoarli();
   const [publicJobs, setPublicJobs] = useState<Job[]>([]);
   const [userJobs, setUserJobs] = useState<Job[]>([]);
   const [feeds, setFeeds] = useState<FeedDoc[]>([]);

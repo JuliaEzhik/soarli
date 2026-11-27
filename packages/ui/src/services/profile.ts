@@ -1,4 +1,4 @@
-import { DEFAULT_PREFERENCES, normalizePreferences, type Analysis, type CustomSourceDef, type Preferences, type ProfileFacts } from "@jobwise/core";
+import { DEFAULT_PREFERENCES, normalizePreferences, type Analysis, type CustomSourceDef, type Preferences, type ProfileFacts } from "@soarli/core";
 import type { LocalStore } from "./localStore.ts";
 
 export interface Dismissal {

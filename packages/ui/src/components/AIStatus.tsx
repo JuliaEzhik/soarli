@@ -1,8 +1,8 @@
-import { useJobwise } from "../state/JobwiseProvider.tsx";
+import { useSoarli } from "../state/SoarliProvider.tsx";
 
 /** Header pill: is Gemini Nano ready, and are we online? */
 export function AIStatus() {
-  const { device, downloadProgress, enableDevice, online } = useJobwise();
+  const { device, downloadProgress, enableDevice, online } = useSoarli();
   const nano =
     device === "available"
       ? { cls: "is-ok", text: "Gemini Nano ready" }

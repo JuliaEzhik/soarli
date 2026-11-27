@@ -12,7 +12,7 @@
 
 ### 0:00 — Hook
 
-> "Job hunting means pasting your CV into a dozen AI tools. Jobwise does the matching **on your laptop**. Your CV never leaves it, and the cloud only sees what you approve."
+> "Job hunting means pasting your CV into a dozen AI tools. Soarli does the matching **on your laptop**. Your CV never leaves it, and the cloud only sees what you approve."
 
 Show the **New positions** feed with cards already scored.
 
@@ -48,7 +48,7 @@ Show the **New positions** feed with cards already scored.
 
 - In the second window, open **Employer**: fill in the title, JD and application form URL, then click **JD quality hints ☁️**. Inclusive-language tips come back (CLOUD; no candidate data).
 - Click **Publish**. In the candidate window the job pops in at the top with the **new** badge and a toast, then gets scored **LOCAL** a moment later.
-- Extension: on a job page, click the Jobwise icon, then **This page → Analyze this page**. The same card appears, with **Add to tracker**.
+- Extension: on a job page, click the Soarli icon, then **This page → Analyze this page**. The same card appears, with **Add to tracker**.
 
 ### 2:30 — Architecture slide
 
@@ -70,4 +70,4 @@ Use the mermaid diagram from the README. Points to make:
 
 ### 2:50 — Tagline
 
-> "**Jobwise — your CV stays home. The AI comes to it.**"
+> "**Soarli — your CV stays home. The AI comes to it.**"

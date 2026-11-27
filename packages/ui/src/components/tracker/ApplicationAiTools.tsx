@@ -1,16 +1,16 @@
-import { detectLanguage, type Application, type Job } from "@jobwise/core";
+import { detectLanguage, type Application, type Job } from "@soarli/core";
 import type { ChatSession } from "firebase/ai";
 import { useEffect, useRef, useState } from "react";
 import { CloudDeclined, cloudLinkedInMessage, startInterviewPrep } from "../../services/cloud.ts";
 import { sendDirectApplication } from "../../services/data.ts";
-import { useJobwise } from "../../state/JobwiseProvider.tsx";
+import { useSoarli } from "../../state/SoarliProvider.tsx";
 import { WhereBadge } from "../Badge.tsx";
 import { ResearchModal } from "../ResearchModal.tsx";
 import { SimpleMarkdown } from "../SimpleMarkdown.tsx";
 
 /** Cloud helpers for a tracked application. Each one shows the privacy preview first. */
 export function ApplicationAiTools({ app, job, onUpdate }: { app: Application; job?: Job; onUpdate: (a: Application) => Promise<void> }) {
-  const ctx = useJobwise();
+  const ctx = useSoarli();
   const [research, setResearch] = useState(false);
   const [prep, setPrep] = useState(false);
   const [direct, setDirect] = useState(false);
@@ -64,7 +64,7 @@ export function ApplicationAiTools({ app, job, onUpdate }: { app: Application; j
 }
 
 function InterviewPrep({ app, onClose }: { app: Application; onClose: () => void }) {
-  const ctx = useJobwise();
+  const ctx = useSoarli();
   const [chat, setChat] = useState<ChatSession | null>(null);
   const [log, setLog] = useState<Array<{ role: "you" | "coach"; text: string }>>([]);
   const [input, setInput] = useState("");
@@ -141,7 +141,7 @@ function InterviewPrep({ app, onClose }: { app: Application; onClose: () => void
 
 /** Sends only what the candidate ticks: a note, optionally the CV text, optionally a contact line. */
 function DirectApplyModal({ job, onClose }: { job: Job; onClose: () => void }) {
-  const { services, user, profile, toast } = useJobwise();
+  const { services, user, profile, toast } = useSoarli();
   const [note, setNote] = useState("");
   const [contact, setContact] = useState("");
   const [includeCv, setIncludeCv] = useState(false);

@@ -1,4 +1,4 @@
-import type { CloudPreview } from "@jobwise/core";
+import type { CloudPreview } from "@soarli/core";
 import { useState } from "react";
 
 /** "This is all the cloud sees" — shown before every cloud call; nothing is sent unless approved. */

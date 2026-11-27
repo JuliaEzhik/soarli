@@ -14,10 +14,10 @@ import {
   type AppStatus,
   type InterviewStep,
   type Job,
-} from "@jobwise/core";
+} from "@soarli/core";
 import { useEffect, useMemo, useState } from "react";
 import { createApplicationDoc, deleteApplication, saveApplication } from "../../services/data.ts";
-import { useJobwise } from "../../state/JobwiseProvider.tsx";
+import { useSoarli } from "../../state/SoarliProvider.tsx";
 import { ApplicationAiTools } from "./ApplicationAiTools.tsx";
 import { JobCardBody } from "../JobCard.tsx";
 import { T } from "./labels.ts";
@@ -32,7 +32,7 @@ const FILTERS: Filter[] = ["all", "pre_applied", "applied", "interviewing", "off
  * same layout, classes, statuses, roadmap and interview steps, backed by Firestore under the signed-in user.
  */
 export function TrackerView({ applications, jobsById }: { applications: Application[]; jobsById: Map<string, Job> }) {
-  const { services, user, registry, toast } = useJobwise();
+  const { services, user, registry, toast } = useSoarli();
   const [filter, setFilter] = useState<Filter>("all");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);

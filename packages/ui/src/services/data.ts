@@ -1,4 +1,4 @@
-import type { Application, FeedConfig, Job } from "@jobwise/core";
+import type { Application, FeedConfig, Job } from "@soarli/core";
 import {
   addDoc,
   arrayRemove,

@@ -1,7 +1,7 @@
-import { analyzeJob, cvHash, type Analysis, type Job } from "@jobwise/core";
+import { analyzeJob, cvHash, type Analysis, type Job } from "@soarli/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadAnalysis, saveAnalysis } from "../services/profile.ts";
-import { useJobwise } from "./JobwiseProvider.tsx";
+import { useSoarli } from "./SoarliProvider.tsx";
 
 export interface AnalysesControls {
   analyses: Record<string, Analysis>;
@@ -18,7 +18,7 @@ export interface AnalysesControls {
  * and caches results locally keyed by CV + preferences hash.
  */
 export function useAnalyses(jobs: Job[]): AnalysesControls {
-  const ctx = useJobwise();
+  const ctx = useSoarli();
   const { profile, profileReady, services, runner, cfg, online, device } = ctx;
   const hash = useMemo(() => cvHash(profile.cvText, profile.prefs), [profile.cvText, profile.prefs]);
   const [analyses, setAnalyses] = useState<Record<string, Analysis>>({});

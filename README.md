@@ -1,6 +1,6 @@
-# Jobwise — a private-by-default AI job copilot
+# Soarli — a private-by-default AI job copilot
 
-Jobwise finds new jobs from official company feeds and scores each one against your CV **on your device** with Gemini Nano. It only uses the cloud for work that needs it (company research with Google Search, comparing many jobs, interview prep), and **you see exactly what the cloud gets before anything is sent**.
+Soarli finds new jobs from official company feeds and scores each one against your CV **on your device** with Gemini Nano. It only uses the cloud for work that needs it (company research with Google Search, comparing many jobs, interview prep), and **you see exactly what the cloud gets before anything is sent**.
 
 It's one Firebase project with two clients that share the same UI package:
 
@@ -189,7 +189,7 @@ Then load it in Chrome:
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** → `apps/extension/dist`.
-3. Pin Jobwise, open a job post, click the Jobwise icon (or press `Alt+Shift+J`), then **This page → Analyze this page**.
+3. Pin Soarli, open a job post, click the Soarli icon (or press `Alt+Shift+J`), then **This page → Analyze this page**.
 
 The extension asks for these permissions:
 
@@ -202,13 +202,13 @@ There are no host permissions and no content scripts, so it reads nothing in the
 
 The extension uses `firebase/auth/web-extension` and the App Check debug provider, because MV3 doesn't allow loading the reCAPTCHA script. Your local build (`apps/extension/dist`) uses `VITE_APPCHECK_DEBUG_TOKEN` from `.env`. The downloadable zip has no token; on first run it logs a generated debug token in the side panel console, which the project owner registers in App Check.
 
-**Deploy:** `npm run deploy` builds everything and deploys Hosting (the web app plus `/jobwise-extension.zip`), the Firestore rules and the Remote Config template.
+**Deploy:** `npm run deploy` builds everything and deploys Hosting (the web app plus `/soarli-extension.zip`), the Firestore rules and the Remote Config template.
 
 ## Demo credentials
 
 The sign-in screen has **Use the demo account** when `VITE_DEMO_EMAIL`/`VITE_DEMO_PASSWORD` are set. On the hosted demo:
 
-- **Email:** `demo@jobwise.example`
+- **Email:** `demo@soarli.example`
 - **Password:** see the hackathon submission form
 
 **Continue as guest** (anonymous auth) also works. The demo CV is fictional: `demo/cv_demo.txt` ("Mira Beispiel"). Use **Settings → Use demo CV**.

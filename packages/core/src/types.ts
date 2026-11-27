@@ -71,7 +71,7 @@ export interface ParsedJob {
   hrContact: HrContact | null;
 }
 
-/** How Jobwise addresses you in the evening pep talk. Stored only locally. */
+/** How Soarli addresses you in the evening pep talk. Stored only locally. */
 export type Gender = "woman" | "man" | "nonbinary" | "unspecified";
 
 /** Preferred employer size. Empty list in prefs = any size. */

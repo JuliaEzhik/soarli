@@ -1,4 +1,4 @@
-import { emptyStep, newId, STEP_STATUSES, todayIso, type InterviewStep, type StepTask } from "@jobwise/core";
+import { emptyStep, newId, STEP_STATUSES, todayIso, type InterviewStep, type StepTask } from "@soarli/core";
 import { useState } from "react";
 import { addDays, combineDateAndTime, isoDateFromValue, toLocalTime } from "./dates.ts";
 import { T } from "./labels.ts";

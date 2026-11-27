@@ -1,4 +1,4 @@
-import { buildRoadmapItems, currentRoadmapKey, daysBetween, daysInCurrentStatus, isHttpUrl, type Application, type InterviewStep } from "@jobwise/core";
+import { buildRoadmapItems, currentRoadmapKey, daysBetween, daysInCurrentStatus, isHttpUrl, type Application, type InterviewStep } from "@soarli/core";
 import { useState } from "react";
 import { combineDateAndTime, formatDate, isoDateFromValue, toLocalTime } from "./dates.ts";
 import { T } from "./labels.ts";

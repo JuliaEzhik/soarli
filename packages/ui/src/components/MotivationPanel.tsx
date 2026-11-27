@@ -10,9 +10,9 @@ import {
   pickDaily,
   type Application,
   type DayLine,
-} from "@jobwise/core";
+} from "@soarli/core";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { useJobwise } from "../state/JobwiseProvider.tsx";
+import { useSoarli } from "../state/SoarliProvider.tsx";
 import { WhereBadge } from "./Badge.tsx";
 
 interface Joke {
@@ -161,7 +161,7 @@ function DayOverviewModal({
               <p className="jw-pep-text">{joke ? joke.text : "Thinking of something funny…"}</p>
               <div className="jw-pep-meta">
                 {joke && <WhereBadge where="LOCAL" engine={joke.engine} />}
-                <span className="field-hint">{joke?.engine === "nano" ? "Gemini Nano on this device" : "Jobwise joke jar"}</span>
+                <span className="field-hint">{joke?.engine === "nano" ? "Gemini Nano on this device" : "Soarli joke jar"}</span>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={onJoke} disabled={busy}>
                   Another one
                 </button>
@@ -188,7 +188,7 @@ export function MotivationPanel({
   /** Fresh jobs delivered to the feed today (including applied / dismissed). */
   sentToday: number;
 }) {
-  const { runner, device, profile } = useJobwise();
+  const { runner, device, profile } = useSoarli();
   const stats = useMemo(() => dailyStats(applications), [applications]);
   const evening = isEvening();
   const nudge = nudgeFor(stats, profile.prefs.gender);
@@ -248,7 +248,7 @@ export function MotivationPanel({
           <p className="jw-pep-text">{joke.text}</p>
           <div className="jw-pep-meta">
             <WhereBadge where="LOCAL" engine={joke.engine} />
-            <span className="field-hint">{joke.engine === "nano" ? "Written by Gemini Nano on this device" : "From the Jobwise joke jar"}</span>
+            <span className="field-hint">{joke.engine === "nano" ? "Written by Gemini Nano on this device" : "From the Soarli joke jar"}</span>
             <button type="button" className="btn btn-ghost btn-sm" onClick={tellJoke} disabled={busy}>
               Another one
             </button>

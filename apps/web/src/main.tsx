@@ -1,5 +1,5 @@
-import { AppShell, indexedDbStore, initFirebase, JobwiseProvider } from "@jobwise/ui";
-import "@jobwise/ui/styles.css";
+import { AppShell, indexedDbStore, initFirebase, SoarliProvider } from "@soarli/ui";
+import "@soarli/ui/styles.css";
 import { ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -21,8 +21,8 @@ const services = initFirebase({
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <JobwiseProvider services={services}>
+    <SoarliProvider services={services}>
       <AppShell demo={demoEmail ? { email: demoEmail, password: import.meta.env.VITE_DEMO_PASSWORD ?? "" } : undefined} />
-    </JobwiseProvider>
+    </SoarliProvider>
   </StrictMode>,
 );

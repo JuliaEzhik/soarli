@@ -1,5 +1,5 @@
 {
-  "name": "@jobwise/ui",
+  "name": "@soarli/ui",
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
@@ -14,7 +14,7 @@
     "@fontsource-variable/archivo": "^5.3.0",
     "@fontsource/anton": "^5.3.0",
     "@fontsource/permanent-marker": "^5.3.0",
-    "@jobwise/core": "0.1.0",
+    "@soarli/core": "0.1.0",
     "firebase": "^13.4.0",
     "idb-keyval": "^6.2.2",
     "pdfjs-dist": "^5.4.0",

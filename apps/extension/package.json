@@ -1,5 +1,5 @@
 {
-  "name": "@jobwise/extension",
+  "name": "@soarli/extension",
   "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
@@ -9,8 +9,8 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@jobwise/core": "0.1.0",
-    "@jobwise/ui": "0.1.0",
+    "@soarli/core": "0.1.0",
+    "@soarli/ui": "0.1.0",
     "firebase": "^13.4.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"

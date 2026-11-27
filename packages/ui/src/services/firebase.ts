@@ -1,4 +1,4 @@
-import { RC_DEFAULTS, readRoutingConfig, type RoutingConfig } from "@jobwise/core";
+import { RC_DEFAULTS, readRoutingConfig, type RoutingConfig } from "@soarli/core";
 import { getAI, GoogleAIBackend, type AI } from "firebase/ai";
 import { initializeApp, type FirebaseApp, type FirebaseOptions } from "firebase/app";
 import { CustomProvider, initializeAppCheck, type AppCheckOptions } from "firebase/app-check";

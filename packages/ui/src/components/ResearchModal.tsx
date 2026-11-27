@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CloudDeclined, researchCompany } from "../services/cloud.ts";
 import type { GroundedResult } from "../services/runner.ts";
-import { useJobwise } from "../state/JobwiseProvider.tsx";
+import { useSoarli } from "../state/SoarliProvider.tsx";
 import { WhereBadge } from "./Badge.tsx";
 import { SimpleMarkdown } from "./SimpleMarkdown.tsx";
 
@@ -17,7 +17,7 @@ function SearchSuggestions({ html }: { html: string }) {
 }
 
 export function ResearchModal({ company, role, onClose }: { company: string; role: string; onClose: () => void }) {
-  const ctx = useJobwise();
+  const ctx = useSoarli();
   const [state, setState] = useState<{ status: "asking" | "loading" | "done" | "error"; result?: GroundedResult; error?: string }>({ status: "asking" });
   const started = useRef(false);
 

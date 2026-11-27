@@ -11,7 +11,7 @@ export interface LocalStore {
   clear(): Promise<void>;
 }
 
-export function indexedDbStore(name = "jobwise-local"): LocalStore {
+export function indexedDbStore(name = "soarli-local"): LocalStore {
   const store = createStore(name, "kv");
   return {
     get: (key) => get(key, store),

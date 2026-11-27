@@ -1,4 +1,4 @@
-import type { Engine, Where } from "@jobwise/core";
+import type { Engine, Where } from "@soarli/core";
 
 const ENGINE_LABEL: Record<Engine, string> = {
   nano: "Gemini Nano on this device",

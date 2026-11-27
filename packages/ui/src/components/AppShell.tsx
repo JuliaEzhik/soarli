@@ -1,7 +1,7 @@
 import { signOut } from "firebase/auth";
 import { useState, type ReactNode } from "react";
-import { useJobwise } from "../state/JobwiseProvider.tsx";
-import { useJobwiseData } from "../state/useJobwiseData.ts";
+import { useSoarli } from "../state/SoarliProvider.tsx";
+import { useSoarliData } from "../state/useSoarliData.ts";
 import { AIStatus } from "./AIStatus.tsx";
 import { AuthPanel, type DemoCredentials } from "./AuthPanel.tsx";
 import { EmployerView } from "./EmployerView.tsx";
@@ -17,7 +17,7 @@ export interface ExtraTab {
 
 /** Shared app for the web app and the extension side panel. */
 export function AppShell({ demo, extraTabs = [], compact = false }: { demo?: DemoCredentials; extraTabs?: ExtraTab[]; compact?: boolean }) {
-  const { user, authReady, profileReady, services } = useJobwise();
+  const { user, authReady, profileReady, services } = useSoarli();
   if (!authReady || !profileReady) return <div className="jw-loading">Loading…</div>;
   if (!user) return <AuthPanel demo={demo} />;
   return <SignedIn extraTabs={extraTabs} compact={compact} onSignOut={() => signOut(services.auth)} />;
@@ -26,8 +26,8 @@ export function AppShell({ demo, extraTabs = [], compact = false }: { demo?: Dem
 const TAB_TONES = ["yellow", "blue", "green", "pink"] as const;
 
 function SignedIn({ extraTabs, compact, onSignOut }: { extraTabs: ExtraTab[]; compact: boolean; onSignOut: () => void }) {
-  const { user } = useJobwise();
-  const data = useJobwiseData();
+  const { user } = useSoarli();
+  const data = useSoarliData();
   const tabs = [
     ...extraTabs.map((t) => ({ id: t.id, label: t.label })),
     { id: "feed", label: "New positions" },
@@ -43,7 +43,7 @@ function SignedIn({ extraTabs, compact, onSignOut }: { extraTabs: ExtraTab[]; co
       <header className="jw-header">
         <div className="jw-brand">
           <span className="jw-brand-mark">
-            <strong>Jobwise</strong>
+            <strong>Soarli</strong>
             <span className="jw-brand-tag">hybrid AI</span>
           </span>
           {!compact && <span className="jw-brand-sub">private-by-default job copilot</span>}

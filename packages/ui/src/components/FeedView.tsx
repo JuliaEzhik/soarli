@@ -1,7 +1,7 @@
-import { buildCardSnapshot, createApplication, isFreshJob, type Analysis, type Application, type Job } from "@jobwise/core";
+import { buildCardSnapshot, createApplication, isFreshJob, type Analysis, type Application, type Job } from "@soarli/core";
 import { useMemo, useState } from "react";
 import { createApplicationDoc } from "../services/data.ts";
-import { useJobwise } from "../state/JobwiseProvider.tsx";
+import { useSoarli } from "../state/SoarliProvider.tsx";
 import { useAnalyses } from "../state/useAnalyses.ts";
 import { WhereBadge } from "./Badge.tsx";
 import { JobCard } from "./JobCard.tsx";
@@ -21,7 +21,7 @@ export function FeedView({
   onSeed?: () => void;
   onOpenSettings?: () => void;
 }) {
-  const ctx = useJobwise();
+  const ctx = useSoarli();
   const { profile, registry, user, services, updateProfile, toast } = ctx;
   const [showFiltered, setShowFiltered] = useState(false);
   const [research, setResearch] = useState<{ company: string; role: string } | null>(null);

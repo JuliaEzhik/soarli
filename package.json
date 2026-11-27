@@ -1,5 +1,5 @@
 {
-  "name": "jobwise",
+  "name": "soarli",
   "private": true,
   "version": "0.1.0",
   "description": "Private-by-default AI job copilot: hybrid on-device Gemini Nano + cloud Gemini via Firebase AI Logic.",
@@ -10,10 +10,10 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @jobwise/web",
-    "dev:extension": "npm run dev -w @jobwise/extension",
-    "build": "npm run build -w @jobwise/web && npm run build -w @jobwise/extension && npm run package:extension",
-    "package:extension": "VITE_APPCHECK_DEBUG_TOKEN= npm run build -w @jobwise/extension -- --outDir release && cd apps/extension/release && rm -f ../../web/dist/jobwise-extension.zip && zip -qr ../../web/dist/jobwise-extension.zip .",
+    "dev": "npm run dev -w @soarli/web",
+    "dev:extension": "npm run dev -w @soarli/extension",
+    "build": "npm run build -w @soarli/web && npm run build -w @soarli/extension && npm run package:extension",
+    "package:extension": "VITE_APPCHECK_DEBUG_TOKEN= npm run build -w @soarli/extension -- --outDir release && cd apps/extension/release && rm -f ../../web/dist/soarli-extension.zip && zip -qr ../../web/dist/soarli-extension.zip .",
     "build:functions": "npm --prefix functions run build",
     "icons": "node scripts/make-icons.mjs",
     "test": "vitest run",
