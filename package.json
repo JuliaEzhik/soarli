@@ -1,0 +1,30 @@
+{
+  "name": "jobwise",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Private-by-default AI job copilot: hybrid on-device Gemini Nano + cloud Gemini via Firebase AI Logic.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @jobwise/web",
+    "dev:extension": "npm run dev -w @jobwise/extension",
+    "build": "npm run build -w @jobwise/web && npm run build -w @jobwise/extension && npm run package:extension",
+    "package:extension": "cd apps/extension/dist && rm -f ../../web/dist/jobwise-extension.zip && zip -qr ../../web/dist/jobwise-extension.zip .",
+    "build:functions": "npm --prefix functions run build",
+    "icons": "node scripts/make-icons.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -p packages/core && tsc -p packages/ui && tsc -p apps/web && tsc -p apps/extension && tsc -p functions",
+    "seed": "node --env-file=.env --experimental-strip-types --no-warnings scripts/seed.ts",
+    "ingest:local": "node --env-file=.env --experimental-strip-types --no-warnings scripts/ingest-local.ts",
+    "deploy": "npm run build && npx -y firebase-tools@latest deploy --only hosting,firestore,remoteconfig",
+    "deploy:functions": "npx -y firebase-tools@latest deploy --only functions"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.0"
+  }
+}
