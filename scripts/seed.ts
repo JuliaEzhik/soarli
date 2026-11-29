@@ -30,8 +30,9 @@ for (const s of seeds) {
   if (!snap.exists()) {
     await setDoc(ref, { ...JSON.parse(JSON.stringify(job)), postedAt, postedBy: "seed", createdBy: user.uid, createdAt: serverTimestamp() });
     created++;
-  } else if (fresh && snap.get("createdBy") === user.uid) {
-    await updateDoc(ref, { postedAt, createdAt: serverTimestamp() });
+  } else if (fresh && (snap.get("createdBy") === user.uid || snap.get("postedBy") === "seed")) {
+    // Re-date demo posts to "today" so the feed (today-only) stays useful for recording.
+    await updateDoc(ref, { postedAt, createdAt: serverTimestamp(), createdBy: user.uid });
     redated++;
   }
 }
