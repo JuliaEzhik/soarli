@@ -89,7 +89,15 @@ function sortApplications(list: Application[]): Application[] {
  * "My applications" — Memoway tracker + Spezlwirtschaft styling:
  * search, status chips, next-interview cards, roadmap process.
  */
-export function TrackerView({ applications, jobsById }: { applications: Application[]; jobsById: Map<string, Job> }) {
+export function TrackerView({
+  applications,
+  jobsById,
+  onAskSoarli,
+}: {
+  applications: Application[];
+  jobsById: Map<string, Job>;
+  onAskSoarli?: (prompt: string) => void;
+}) {
   const { services, user, registry, toast } = useSoarli();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -141,39 +149,42 @@ export function TrackerView({ applications, jobsById }: { applications: Applicat
   return (
     <section className={`reading-layout jobs-layout jw-tracker fade-in${isMobile && active ? " is-detail-open" : ""}`} aria-labelledby="jw-tracker-title">
       <header className="panel jw-tracker-toolbar">
-        <div className="jw-tracker-toolbar-main">
-          <p className="jw-tracker-kicker">Pipeline</p>
-          <h2 className="panel-title" id="jw-tracker-title">
-            My applications
-          </h2>
-          <p className="panel-desc">{applications.length ? T.note_items(applications.length) : T.note_empty}</p>
-          <div className="jw-tracker-stats" role="group" aria-label="Pipeline overview">
-            {(
-              [
-                ["all", totals.all, T.stat_all],
-                ["pre_applied", totals.pre_applied, T.filter.pre_applied],
-                ["applied", totals.applied, T.filter.applied],
-                ["interviewing", totals.interviewing, T.filter.interviewing],
-                ["offer", totals.offer, T.filter.offer],
-                ["rejected", totals.rejected, T.filter.rejected],
-              ] as const
-            ).map(([key, value, label]) => (
-              <button
-                key={key}
-                type="button"
-                className={`jw-tracker-stat${filter === key ? " is-active" : ""}`}
-                aria-pressed={filter === key}
-                onClick={() => setFilter(key)}
-              >
-                <strong>{value}</strong>
-                <span>{label}</span>
-              </button>
-            ))}
+        <div className="jw-tracker-toolbar-top">
+          <div className="jw-tracker-toolbar-main">
+            <p className="jw-tracker-kicker">Pipeline</p>
+            <h2 className="panel-title" id="jw-tracker-title">
+              My applications
+            </h2>
+            <p className="panel-desc">{applications.length ? T.note_items(applications.length) : T.note_empty}</p>
           </div>
+          <button type="button" className="btn btn-primary btn-sm jw-tracker-new" onClick={() => setNewOpen(true)}>
+            {T.new}
+          </button>
         </div>
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => setNewOpen(true)}>
-          {T.new}
-        </button>
+        <div className="jw-tracker-stats" role="group" aria-label="Pipeline overview">
+          {(
+            [
+              ["all", totals.all, "All"],
+              ["pre_applied", totals.pre_applied, "Pre-applied"],
+              ["applied", totals.applied, "Applied"],
+              ["interviewing", totals.interviewing, "Interviewing"],
+              ["offer", totals.offer, "Offer"],
+              ["rejected", totals.rejected, "Rejected"],
+            ] as const
+          ).map(([key, value, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={`jw-tracker-stat${filter === key ? " is-active" : ""}`}
+              aria-pressed={filter === key}
+              aria-label={`${label}: ${value}`}
+              onClick={() => setFilter(key)}
+            >
+              <strong>{value}</strong>
+              <span className="jw-tracker-stat-label">{label}</span>
+            </button>
+          ))}
+        </div>
       </header>
 
       <div className="reading-body">
@@ -374,7 +385,12 @@ export function TrackerView({ applications, jobsById }: { applications: Applicat
                 }}
               />
 
-              <ApplicationAiTools app={active} job={active.jobId ? jobsById.get(active.jobId) : undefined} onUpdate={persist} />
+              <ApplicationAiTools
+                app={active}
+                job={active.jobId ? jobsById.get(active.jobId) : undefined}
+                onUpdate={persist}
+                onAskSoarli={onAskSoarli}
+              />
             </div>
           ) : (
             <p className="field-hint jw-tracker-side-hint">{T.select_hint}</p>

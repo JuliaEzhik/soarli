@@ -1,8 +1,24 @@
 import type { Application, Job } from "@soarli/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import seedJobs from "../../../../demo/jobs_seed.json";
-import { seedPublicJobs, subscribeApplications, subscribeFeeds, subscribePublicJobs, subscribeUserJobs, type FeedDoc } from "../services/data.ts";
+import {
+  freshenDemoJobDates,
+  seedPublicJobs,
+  subscribeApplications,
+  subscribeFeeds,
+  subscribePublicJobs,
+  subscribeUserJobs,
+  type DemoJobSeed,
+  type FeedDoc,
+} from "../services/data.ts";
 import { useSoarli } from "./SoarliProvider.tsx";
+
+const DEMO_SEEDS = seedJobs as DemoJobSeed[];
+const DEMO_FRESHEN_KEY = "soarli:demoJobs:freshenedDay";
+
+function localDayKey(now = new Date()): string {
+  return `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+}
 
 /** Live Firestore data for the signed-in user: public feed + private manual jobs + feeds + tracker. */
 export function useSoarliData() {
@@ -33,20 +49,56 @@ export function useSoarliData() {
     return () => unsubs.forEach((u) => u());
   }, [services.db, uid, toast]);
 
+  // Once per local day: create missing demo jobs and re-date seed posts in Firestore.
+  useEffect(() => {
+    if (!uid) return;
+    let cancelled = false;
+    const day = localDayKey();
+    try {
+      if (localStorage.getItem(DEMO_FRESHEN_KEY) === day) return;
+    } catch {
+      /* ignore */
+    }
+    void (async () => {
+      try {
+        await seedPublicJobs(services.db, uid, DEMO_SEEDS);
+        if (cancelled) return;
+        try {
+          localStorage.setItem(DEMO_FRESHEN_KEY, day);
+        } catch {
+          /* ignore */
+        }
+      } catch {
+        /* offline / rules — client-side freshen still keeps the UI current */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [services.db, uid]);
+
   const jobs = useMemo(() => {
     const subscribed = new Set(feeds.filter((f) => uid && f.subscribers?.includes(uid)).map((f) => f.id));
     const fromFeeds = (j: Job) => !j.feedId || subscribed.size === 0 || subscribed.has(j.feedId);
     const byId = new Map<string, Job>();
     [...userJobs, ...publicJobs.filter(fromFeeds)].forEach((j) => byId.has(j.id) || byId.set(j.id, j));
-    return [...byId.values()].sort((a, b) => b.postedAt - a.postedAt);
+    // Always show demo ads as posted today (relative offsets from jobs_seed.json).
+    return freshenDemoJobDates([...byId.values()], DEMO_SEEDS).sort((a, b) => b.postedAt - a.postedAt);
   }, [publicJobs, userJobs, feeds, uid]);
 
-  const jobsById = useMemo(() => new Map([...publicJobs, ...userJobs].map((j) => [j.id, j])), [publicJobs, userJobs]);
+  const jobsById = useMemo(() => new Map(jobs.map((j) => [j.id, j])), [jobs]);
 
   const seed = useCallback(async () => {
     if (!uid) return;
-    const n = await seedPublicJobs(services.db, uid, seedJobs as Array<Job & { postedMinutesAgo?: number }>);
-    toast(n ? `Loaded ${n} demo jobs` : "Demo jobs are already loaded", "success");
+    const { created, refreshed } = await seedPublicJobs(services.db, uid, DEMO_SEEDS);
+    try {
+      localStorage.setItem(DEMO_FRESHEN_KEY, localDayKey());
+    } catch {
+      /* ignore */
+    }
+    if (created) toast(`Loaded ${created} demo jobs`, "success");
+    else if (refreshed) toast(`Demo jobs refreshed for today (${refreshed})`, "success");
+    else toast("Demo jobs are already up to date", "success");
   }, [services.db, uid, toast]);
 
   return { jobs, publicJobs, jobsById, feeds, applications, newIds, seed };

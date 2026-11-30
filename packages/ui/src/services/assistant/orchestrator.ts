@@ -1,5 +1,18 @@
-import { assertCloudSafe, buildCloudPreview, createApplication, ROUTES, todayIso } from "@soarli/core";
+import {
+  assertCloudSafe,
+  buildAnonymizedProfile,
+  buildCloudPreview,
+  createApplication,
+  extractProfileFacts,
+  ROUTES,
+  todayIso,
+  type Application,
+  type InterviewStep,
+  type Job,
+} from "@soarli/core";
 import { formatDateTime } from "../../components/tracker/dates.ts";
+import { CloudDeclined, interviewPrepBriefing, researchCompany } from "../cloud.ts";
+import { formatCloudAiError } from "./cloudErrors.ts";
 import { appendAudit } from "./audit.ts";
 import { confirmationReason, validateAction } from "./actions.ts";
 import { executeAssistantAction } from "./executor.ts";
@@ -28,7 +41,6 @@ import { openBoardJobs, uniqueOpenBoardJobForCompany } from "./matchers.ts";
 import { guardScope } from "./scopeGuard.ts";
 import type { SoarliContext } from "../../state/SoarliProvider.tsx";
 import type { FeedDoc } from "../data.ts";
-import type { Application, Job } from "@soarli/core";
 import type {
   ActionAuditRecord,
   AssistantAction,
@@ -1336,10 +1348,209 @@ function recoverPendingInterview(
   return null;
 }
 
+function stripMdBold(s: string): string {
+  return s.replace(/\*\*/g, "").trim();
+}
+
+/** e.g. AI helper: “I'm preparing for an interview at **Acme** for the position of **Analyst**, give me an overview about company.” */
+function parseCompanyResearchAsk(text: string): { company: string; role: string } | null {
+  const preparing = text.match(
+    /preparing for an interview at\s+(.+?)\s+for the position of\s+(.+?)(?:,|\.)?\s*give me an overview about company/i,
+  );
+  if (preparing) return { company: stripMdBold(preparing[1]), role: stripMdBold(preparing[2]) };
+
+  const overview = text.match(
+    /(?:give me an )?overview about company\s+(.+?)\s+for the\s+(.+?)\s+role\b/i,
+  );
+  if (overview) return { company: stripMdBold(overview[1]), role: stripMdBold(overview[2]) };
+
+  const research = text.match(/research (?:the )?company\s+([^.\n,?]+)/i);
+  if (research) {
+    const roleMatch = text.match(/for (?:the |a |an )?([^.\n]+?)\s+role\b/i);
+    return { company: stripMdBold(research[1]), role: stripMdBold(roleMatch?.[1] || "open role") };
+  }
+
+  if (
+    /\b(what do you know about our company|company size|mission and values)\b/i.test(text) &&
+    /\bcompany\b/i.test(text)
+  ) {
+    const named = text.match(/about (?:company\s+)?([A-Z][\w&.,'\-]+(?:\s+[A-Z][\w&.,'\-]+){0,4})/);
+    if (named) return { company: named[1].trim(), role: "open role" };
+  }
+  return null;
+}
+
+function cloudAskErrorReply(e: unknown, runtime: TurnInput["runtime"]): TurnOutput {
+  if (e instanceof CloudDeclined) {
+    return {
+      reply: msg("No problem — I did not send anything to the cloud."),
+      runtime,
+    };
+  }
+  const err = formatCloudAiError(e);
+  return {
+    reply: msg(err.body, "error", {
+      kind: "error",
+      title: err.title,
+      body: err.body,
+      helpUrl: err.helpUrl,
+      helpLabel: err.helpLabel,
+    }),
+    runtime,
+  };
+}
+
+async function handleCompanyResearchAsk(
+  input: TurnInput,
+  company: string,
+  role: string,
+): Promise<TurnOutput> {
+  try {
+    const result = await researchCompany(input.ctx, company, role);
+    const sources =
+      result.sources.length > 0
+        ? `\n\n**Sources**\n${result.sources.map((s, i) => `${i + 1}. [${s.title}](${s.uri})`).join("\n")}`
+        : "";
+    return {
+      reply: msg(`${result.text.trim()}${sources}`),
+      runtime: { ...input.runtime, lastFocusedCompany: company },
+    };
+  } catch (e) {
+    return cloudAskErrorReply(e, input.runtime);
+  }
+}
+
+/** e.g. “Help me prepare for interviews at **Acme** for the **Analyst**.” */
+function parseInterviewPrepAsk(text: string): { company: string; role: string } | null {
+  const prep = text.match(/help me prepare for interviews? at\s+(.+?)\s+for the\s+(.+?)(?:\s+role)?[.!?]?$/i);
+  if (prep) return { company: stripMdBold(prep[1]), role: stripMdBold(prep[2]) };
+  return null;
+}
+
+function pickInterviewStep(app: Application | undefined): InterviewStep | null {
+  if (!app?.interview_steps?.length) return null;
+  const now = Date.now();
+  const ranked = [...app.interview_steps].sort((a, b) => {
+    const aAt = a.scheduled_at ? new Date(a.scheduled_at).getTime() : Number.POSITIVE_INFINITY;
+    const bAt = b.scheduled_at ? new Date(b.scheduled_at).getTime() : Number.POSITIVE_INFINITY;
+    return aAt - bAt;
+  });
+  return (
+    ranked.find((s) => s.scheduled_at && new Date(s.scheduled_at).getTime() >= now && s.status !== "cancelled") ??
+    ranked.find((s) => s.status === "pending") ??
+    ranked[0] ??
+    null
+  );
+}
+
+function findApplicationForAsk(applications: Application[], company: string, role: string): Application | undefined {
+  const c = company.trim().toLowerCase();
+  const r = role.trim().toLowerCase();
+  const sameCompany = applications.filter((a) => a.company_name.trim().toLowerCase() === c);
+  if (!sameCompany.length) {
+    return applications.find((a) => a.company_name.trim().toLowerCase().includes(c) || c.includes(a.company_name.trim().toLowerCase()));
+  }
+  return (
+    sameCompany.find((a) => a.vacancy_title.trim().toLowerCase() === r) ??
+    sameCompany.find((a) => a.vacancy_title.trim().toLowerCase().includes(r) || r.includes(a.vacancy_title.trim().toLowerCase())) ??
+    sameCompany[0]
+  );
+}
+
+function inferMeetingFormat(step: InterviewStep | null): string {
+  if (!step) return "unknown";
+  const url = (step.meeting_url || "").trim();
+  const blob = `${step.title} ${step.short_name} ${step.description} ${step.notes} ${url}`.toLowerCase();
+  if (/teams\.microsoft|microsoft teams|\bteams\b/.test(blob)) return url ? `Teams · ${url}` : "Teams";
+  if (/zoom\.us|\bzoom\b/.test(blob)) return url ? `Zoom · ${url}` : "Zoom";
+  if (/meet\.google|google meet/.test(blob)) return url ? `Google Meet · ${url}` : "Google Meet";
+  if (/\bphone\b|\bcall\b|tel:/.test(blob)) return "phone";
+  if (/\bonsite\b|on-site|in person|office/.test(blob)) return url || "on-site";
+  if (url) return url;
+  return "unknown";
+}
+
+async function handleInterviewPrepAsk(
+  input: TurnInput,
+  company: string,
+  role: string,
+): Promise<TurnOutput> {
+  try {
+    const app = findApplicationForAsk(input.applications, company, role);
+    const step = pickInterviewStep(app);
+    const facts =
+      input.ctx.profile.facts ??
+      extractProfileFacts(input.ctx.profile.cvText || "");
+    const anon = buildAnonymizedProfile(facts);
+    const postingUrl = (app?.position_url || app?.card?.url || app?.linkedin_url || "").trim();
+    const postingText = (app?.job_description || app?.card?.summary || "").trim();
+    const jobPosting = postingUrl
+      ? postingText
+        ? `${postingUrl}\n\n${postingText.slice(0, 3500)}`
+        : postingUrl
+      : postingText.slice(0, 3500) || "unknown";
+    const requirements = [
+      app?.required_skills?.length ? `Skills: ${app.required_skills.join(", ")}` : "",
+      app?.card?.summary ? `Summary: ${app.card.summary}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    const fitHints = [
+      app?.card?.missing ? `Missing / gaps: ${app.card.missing}` : "",
+      app?.card?.cvTip ? `CV tip: ${app.card.cvTip}` : "",
+      typeof app?.card?.matchScore === "number" ? `Local match score: ${app.card.matchScore}%` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const result = await interviewPrepBriefing(input.ctx, {
+      company: app?.company_name || company,
+      role: app?.vacancy_title || role,
+      currentRole: facts.roleFamily || role,
+      city: facts.city || app?.card?.location || "unknown",
+      dateTime: step?.scheduled_at ? formatDateTime(step.scheduled_at) : "unknown",
+      format: inferMeetingFormat(step),
+      interviewers: (step?.with_people || app?.card?.hrContact?.name || "").trim() || "unknown",
+      interviewStage: (step?.title || step?.short_name || (app?.status === "interviewing" ? "interview" : "")).trim() || "unknown",
+      interviewLanguage: "English",
+      jobPosting,
+      anonymizedProfile: anon || "unknown",
+      roleRequirements: requirements || "unknown",
+      fitHints: fitHints || "unknown",
+      // Salary / visa stay local — never put them in the cloud payload.
+      salaryExpectation: "unknown",
+      earliestStart: "unknown",
+      noticePeriod: "unknown",
+      workPermit: "unknown",
+      briefingLanguage: "English",
+    });
+    const sources =
+      result.sources.length > 0
+        ? `\n\n**Sources**\n${result.sources.map((s, i) => `${i + 1}. [${s.title}](${s.uri})`).join("\n")}`
+        : "";
+    return {
+      reply: msg(`${result.text.trim()}${sources}`),
+      runtime: { ...input.runtime, lastFocusedCompany: app?.company_name || company },
+    };
+  } catch (e) {
+    return cloudAskErrorReply(e, input.runtime);
+  }
+}
+
 export async function handleAssistantTurn(input: TurnInput): Promise<TurnOutput> {
   throwIfAborted(input.signal);
   const trimmed = input.text.trim();
   if (!trimmed) return { reply: msg("Send me any job-search request and I’ll handle it."), runtime: input.runtime };
+
+  const researchAsk = parseCompanyResearchAsk(trimmed);
+  if (researchAsk) {
+    return handleCompanyResearchAsk(input, researchAsk.company, researchAsk.role);
+  }
+
+  const prepAsk = parseInterviewPrepAsk(trimmed);
+  if (prepAsk) {
+    return handleInterviewPrepAsk(input, prepAsk.company, prepAsk.role);
+  }
 
   const recoveredInterview = recoverPendingInterview(input.runtime, input.recentMessages, trimmed);
   const runtime: AssistantRuntimeState = recoveredInterview

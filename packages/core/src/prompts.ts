@@ -73,9 +73,30 @@ export function cloudMessagePrompt(anonProfile: string, job: Pick<Job, "title" |
 
 export function researchPrompt(company: string, role: string): string {
   return [
-    `Give a concise, current briefing on the company "${company}" for a candidate considering the role "${role}".`,
-    "Use these sections with short bullet points: Recent news (last 6 months), Tech stack & data tooling, Hiring signals, Culture & work model, Questions to ask in the interview.",
-    "Be factual; say 'not found' when unsure.",
+    `I'm preparing for an interview at ${company} for the position of ${role}.`,
+    "",
+    "Act as my personal interview research assistant and create a comprehensive, easy-to-understand company briefing to help me prepare.",
+    "",
+    "Please include:",
+    "",
+    "1. **Company overview:** What the company does, size, locations and business model.",
+    "2. **Products & services:** Main offerings and target customers.",
+    "3. **Mission & values:** Company vision, culture and working environment.",
+    "4. **Market & competitors:** Industry position and main competitors.",
+    "5. **Recent news:** Latest developments, launches, partnerships and expansions.",
+    "6. **Role-specific insights:** How this position contributes to the company and its business goals.",
+    "",
+    "### Interview preparation",
+    "",
+    "- 5 important facts I should know about the company.",
+    "- 3 potential business challenges relevant to my position.",
+    "- Key industry and role-specific KPIs.",
+    "- 5 thoughtful questions to ask the interviewer.",
+    '- A natural, personalized answer to: "What do you know about our company?"',
+    "",
+    "Use reliable, up-to-date sources and provide links. Clearly distinguish verified facts from assumptions. Never invent company information.",
+    "",
+    "Keep the briefing practical, structured and focused on helping me succeed in the interview.",
   ].join("\n");
 }
 
@@ -92,6 +113,107 @@ export function interviewPrepSystem(anonProfile: string, job: { title: string; c
     `You are an interview coach. The candidate (${anonProfile}) is interviewing for "${job.title}" at ${job.company}.`,
     "Ask one question at a time, give short feedback on answers, and suggest stronger phrasing. Keep replies under 120 words.",
   ].join(" ");
+}
+
+/** Inputs for the interview briefing template. Use "unknown" when a field is not available. */
+export interface InterviewPrepBriefingInput {
+  company: string;
+  role: string;
+  /** Candidate's current/target role family, e.g. from profile facts. */
+  currentRole: string;
+  city: string;
+  dateTime: string;
+  format: string;
+  interviewers: string;
+  interviewStage: string;
+  interviewLanguage: string;
+  jobPosting: string;
+  /** Anonymized candidate profile (years, skills, city) — never raw CV. */
+  anonymizedProfile: string;
+  /** Public job requirements / missing skills from the tracker card when known. */
+  roleRequirements: string;
+  fitHints: string;
+  salaryExpectation: string;
+  earliestStart: string;
+  noticePeriod: string;
+  workPermit: string;
+  briefingLanguage: string;
+}
+
+function orUnknown(value: string | null | undefined): string {
+  const v = (value ?? "").trim();
+  return v || "unknown";
+}
+
+/** Full interview briefing prompt sent to the cloud; the chat only shows a short user line. */
+export function interviewPrepBriefingPrompt(input: InterviewPrepBriefingInput): string {
+  const company = orUnknown(input.company);
+  const role = orUnknown(input.role);
+  const currentRole = orUnknown(input.currentRole || input.role);
+  const city = orUnknown(input.city);
+  const dateTime = orUnknown(input.dateTime);
+  const format = orUnknown(input.format);
+  const interviewers = orUnknown(input.interviewers);
+  const stage = orUnknown(input.interviewStage);
+  const interviewLanguage = orUnknown(input.interviewLanguage) === "unknown" ? "English" : orUnknown(input.interviewLanguage);
+  const jobPosting = orUnknown(input.jobPosting);
+  const briefingLanguage = orUnknown(input.briefingLanguage) === "unknown" ? "English" : orUnknown(input.briefingLanguage);
+  const profile = orUnknown(input.anonymizedProfile);
+  const requirements = orUnknown(input.roleRequirements);
+  const fitHints = orUnknown(input.fitHints);
+  const salary = orUnknown(input.salaryExpectation);
+  const start = orUnknown(input.earliestStart);
+  const notice = orUnknown(input.noticePeriod);
+  const permit = orUnknown(input.workPermit);
+
+  return [
+    `You prepare an interview briefing, a ${currentRole} based in ${city}.`,
+    "",
+    "Interview details:",
+    `- Company: ${company}`,
+    `- Role: ${role}`,
+    `- Date and time: ${dateTime}`,
+    `- Format: ${format}`,
+    `- Interviewer(s): ${interviewers}`,
+    `- Interview stage: ${stage}`,
+    `- Language: ${interviewLanguage}`,
+    `- Job posting: ${jobPosting}`,
+    "",
+    "Candidate profile (anonymized — do not invent employers, schools, names, or contact details):",
+    profile,
+    "",
+    "Role requirements from the posting / tracker:",
+    requirements,
+    "",
+    "Known fit hints from on-device analysis (may be incomplete):",
+    fitHints,
+    "",
+    "Write a briefing with these sections:",
+    "1. Header: company, role, date and time, format and link or address, interviewer.",
+    "2. Job posting link.",
+    "3. The company in plain words, with concrete examples:",
+    "   - what it does, its main products or services, and its key clients",
+    "   - size, locations, industry, and recent news (funding, launches, acquisitions, leadership changes)",
+    "   - use a small table where it helps",
+    "4. The role: its main tasks, the tech stack or tools, and the team it sits in, based on the posting.",
+    "5. Fit table: each key requirement, matched with real experience from the candidate profile. Mark the gaps and suggest an honest way to answer about each one.",
+    "6. Ready answers, short, in the interview language:",
+    '   - "Tell me about yourself" (60 to 90 seconds)',
+    `   - "Why do you want to work at ${company}?"`,
+    '   - "Why this role?"',
+    '   - "Why are you looking for a new job?"',
+    "7. 2–3 STAR stories (situation, task, action, result) grounded only in the candidate profile, with real numbers only when present there.",
+    "8. 5–8 likely questions for this stage, each with a short answer hint.",
+    "9. 3–4 smart questions to ask the interviewer.",
+    `10. Practical details: salary expectation ${salary}, earliest start date ${start}, notice period ${notice}, work permit or visa status ${permit}.`,
+    "11. A quick checklist for the day: test the link, have the CV open, a quiet room, a glass of water, and join 5 minutes early.",
+    "",
+    "Rules:",
+    "- Never invent facts, numbers or achievements. Use only the candidate profile, the job posting, and real sources, and list the links you used.",
+    '- If something isn\'t known, write "unknown" instead of guessing.',
+    "- Keep it short and easy to scan on a phone, with headings, short bullets and small tables.",
+    `- Write the briefing in ${briefingLanguage}. Write the ready answers in the interview language (${interviewLanguage}).`,
+  ].join("\n");
 }
 
 export function jdQualityPrompt(jd: { title: string; description: string; salaryBand: string; contractType: string }): string {

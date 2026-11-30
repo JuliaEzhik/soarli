@@ -70,16 +70,48 @@ export async function postPublicJob(db: Firestore, uid: string, job: Job): Promi
   await setDoc(doc(db, "jobs", job.id), strip({ ...job, createdBy: uid, createdAt: serverTimestamp() }));
 }
 
-export async function seedPublicJobs(db: Firestore, uid: string, seeds: Array<Job & { postedMinutesAgo?: number }>): Promise<number> {
-  let n = 0;
+export type DemoJobSeed = Job & { postedMinutesAgo?: number };
+
+/** Recompute seed postedAt from relative offsets so demo ads always look “today”. */
+export function freshenDemoJobDates(jobs: Job[], seeds: DemoJobSeed[], now = Date.now()): Job[] {
+  if (!jobs.length || !seeds.length) return jobs;
+  const offsets = new Map(seeds.map((s) => [s.id, s.postedMinutesAgo ?? 0]));
+  return jobs.map((job) => {
+    if (!offsets.has(job.id) && job.postedBy !== "seed") return job;
+    const mins = offsets.get(job.id);
+    if (mins == null && job.postedBy !== "seed") return job;
+    const postedAt = now - (mins ?? 0) * 60_000;
+    return postedAt === job.postedAt ? job : { ...job, postedAt };
+  });
+}
+
+/**
+ * Create missing demo jobs and always re-date existing seed posts from postedMinutesAgo.
+ * Keeps the New positions board useful for demos every day without a manual --fresh seed.
+ */
+export async function seedPublicJobs(db: Firestore, uid: string, seeds: DemoJobSeed[]): Promise<{ created: number; refreshed: number }> {
+  let created = 0;
+  let refreshed = 0;
+  const now = Date.now();
   for (const s of seeds) {
     const { postedMinutesAgo, ...job } = s;
-    const exists = await getDoc(doc(db, "jobs", job.id));
-    if (exists.exists()) continue;
-    await postPublicJob(db, uid, { ...job, postedAt: Date.now() - (postedMinutesAgo ?? 0) * 60000, postedBy: "seed" });
-    n++;
+    const postedAt = now - (postedMinutesAgo ?? 0) * 60_000;
+    const ref = doc(db, "jobs", job.id);
+    const exists = await getDoc(ref);
+    if (!exists.exists()) {
+      await postPublicJob(db, uid, { ...job, postedAt, postedBy: "seed" });
+      created++;
+      continue;
+    }
+    if (exists.get("postedBy") !== "seed" && exists.get("createdBy") !== uid) continue;
+    const prev = millis(exists.get("postedAt"), 0);
+    // Re-date when the stored stamp drifted off today's relative offset (new calendar day, or clock skew).
+    if (Math.abs(prev - postedAt) < 60_000) continue;
+    // Rules allow seed refresh only for postedAt / createdAt / createdBy.
+    await updateDoc(ref, { postedAt, createdAt: serverTimestamp(), createdBy: uid });
+    refreshed++;
   }
-  return n;
+  return { created, refreshed };
 }
 
 export interface FeedDoc extends FeedConfig {

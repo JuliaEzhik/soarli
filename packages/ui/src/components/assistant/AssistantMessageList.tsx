@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from "react";
-import type { AssistantMessage, AssistantRichChoices, AssistantRichFitCompare } from "../../services/assistant/types.ts";
+import { formatCloudAiError } from "../../services/assistant/cloudErrors.ts";
+import type { AssistantMessage, AssistantRichChoices, AssistantRichError, AssistantRichFitCompare } from "../../services/assistant/types.ts";
 import { SimpleMarkdown } from "../SimpleMarkdown.tsx";
 
 function FitCompareView({ rich }: { rich: AssistantRichFitCompare }) {
@@ -73,6 +74,49 @@ function ChoicesView({ rich, disabled, onChoose }: { rich: AssistantRichChoices;
   );
 }
 
+function ErrorView({
+  title,
+  body,
+  helpUrl,
+  helpLabel,
+}: {
+  title: string;
+  body: string;
+  helpUrl?: string;
+  helpLabel?: string;
+}) {
+  return (
+    <div className="jw-assistant-error" role="alert">
+      <p className="jw-assistant-error-kicker">Cloud AI</p>
+      <h3 className="jw-assistant-error-title">{title}</h3>
+      <p className="jw-assistant-error-body">{body}</p>
+      {helpUrl ? (
+        <a className="btn btn-ghost btn-sm jw-assistant-error-link" href={helpUrl} target="_blank" rel="noopener noreferrer">
+          {helpLabel || "Learn more"}
+        </a>
+      ) : null}
+    </div>
+  );
+}
+
+function errorProps(m: AssistantMessage): Pick<AssistantRichError, "title" | "body" | "helpUrl" | "helpLabel"> {
+  if (m.rich?.kind === "error") {
+    return {
+      title: m.rich.title,
+      body: m.rich.body,
+      helpUrl: m.rich.helpUrl,
+      helpLabel: m.rich.helpLabel,
+    };
+  }
+  const formatted = formatCloudAiError(m.text);
+  return {
+    title: formatted.title,
+    body: formatted.body,
+    helpUrl: formatted.helpUrl,
+    helpLabel: formatted.helpLabel,
+  };
+}
+
 export function AssistantMessageList({
   messages,
   busy,
@@ -98,9 +142,11 @@ export function AssistantMessageList({
           <article key={m.id} className={`jw-assistant-msg is-${m.role}${m.status === "error" ? " is-error" : ""}${m.rich ? " is-rich" : ""}`}>
             {m.rich?.kind === "fitCompare" ? (
               <FitCompareView rich={m.rich} />
+            ) : m.rich?.kind === "error" || m.status === "error" ? (
+              <ErrorView {...errorProps(m)} />
             ) : (
               <>
-                {m.role === "assistant" ? <SimpleMarkdown text={m.text} /> : <p>{m.text}</p>}
+                <SimpleMarkdown text={m.text} />
                 {m.rich?.kind === "choices" ? (
                   <ChoicesView rich={m.rich} disabled={busy || !isLatest} onChoose={isLatest ? onChoice : undefined} />
                 ) : null}

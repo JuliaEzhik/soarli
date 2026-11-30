@@ -5,9 +5,11 @@ import {
   cloudMessagePrompt,
   compareJobsPrompt,
   extractProfileFacts,
+  interviewPrepBriefingPrompt,
   interviewPrepSystem,
   jdQualityPrompt,
   researchPrompt,
+  type InterviewPrepBriefingInput,
   type Job,
   type ParsedJob,
 } from "@soarli/core";
@@ -117,6 +119,32 @@ export async function startInterviewPrep(ctx: SoarliContext, job: { title: strin
     }),
   );
   return ctx.runner.chat(system);
+}
+
+/** One-shot interview briefing (AI helper). Uses Grounding with Google Search like company research. */
+export async function interviewPrepBriefing(ctx: SoarliContext, input: InterviewPrepBriefingInput): Promise<GroundedResult> {
+  const prompt = interviewPrepBriefingPrompt(input);
+  await gate(
+    ctx,
+    buildCloudPreview({
+      task: "interviewPrep",
+      title: `Interview prep · ${input.company}`,
+      fields: [
+        { label: "Company", value: input.company },
+        { label: "Role", value: input.role },
+        { label: "Anonymized profile", value: input.anonymizedProfile || "(none)" },
+        { label: "Interview", value: [input.dateTime, input.format, input.interviewStage].filter(Boolean).join(" · ") || "unknown" },
+      ],
+      prompt,
+      model: ctx.cfg.researchModel,
+      notes: [
+        "Grounding with Google Search is enabled for this request.",
+        "Only the anonymized profile and public job/interview facts are included — not your raw CV.",
+      ],
+      ctx: leakCtx(ctx),
+    }),
+  );
+  return ctx.runner.grounded(prompt);
 }
 
 export async function jdQualityHints(ctx: SoarliContext, jd: { title: string; description: string; salaryBand: string; contractType: string }): Promise<string> {

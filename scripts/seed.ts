@@ -1,12 +1,11 @@
 // Seeds the demo: creates the demo user, the German tech company feeds and the fictional jobs in demo/jobs_seed.json.
-//   npm run seed            → add what's missing
-//   npm run seed -- --fresh → also re-date the demo jobs to "just now" (for recording the demo)
+//   npm run seed            → add what's missing and always re-date demo jobs to "today"
+//   npm run seed -- --fresh → same (kept for older scripts / README)
 import { readFileSync } from "node:fs";
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { SEED_FEEDS, type Job } from "../packages/core/src/index.ts";
 import { connectAsDemoUser } from "./firebaseClient.ts";
 
-const fresh = process.argv.includes("--fresh");
 const seeds = JSON.parse(readFileSync(new URL("../demo/jobs_seed.json", import.meta.url), "utf8")) as Array<Job & { postedMinutesAgo?: number }>;
 
 const { db, user } = await connectAsDemoUser();
@@ -30,12 +29,12 @@ for (const s of seeds) {
   if (!snap.exists()) {
     await setDoc(ref, { ...JSON.parse(JSON.stringify(job)), postedAt, postedBy: "seed", createdBy: user.uid, createdAt: serverTimestamp() });
     created++;
-  } else if (fresh && (snap.get("createdBy") === user.uid || snap.get("postedBy") === "seed")) {
-    // Re-date demo posts to "today" so the feed (today-only) stays useful for recording.
-    await updateDoc(ref, { postedAt, createdAt: serverTimestamp(), createdBy: user.uid });
+  } else if (snap.get("createdBy") === user.uid || snap.get("postedBy") === "seed") {
+    // Always re-date demo posts so the feed stays useful every day.
+    await updateDoc(ref, { postedAt, createdAt: serverTimestamp(), createdBy: user.uid, postedBy: "seed" });
     redated++;
   }
 }
 
-console.log(`Feeds added: ${feeds}. Demo jobs added: ${created}${fresh ? `, re-dated: ${redated}` : ""}.`);
+console.log(`Feeds added: ${feeds}. Demo jobs added: ${created}, re-dated: ${redated}.`);
 process.exit(0);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { formatCloudAiError } from "../services/assistant/cloudErrors.ts";
 import { CloudDeclined, researchCompany } from "../services/cloud.ts";
 import type { GroundedResult } from "../services/runner.ts";
 import { useSoarli } from "../state/SoarliProvider.tsx";
@@ -38,6 +39,7 @@ export function ResearchModal({ company, role, onClose }: { company: string; rol
   }, []);
 
   if (state.status === "asking") return null;
+  const errorView = state.status === "error" ? formatCloudAiError(state.error || "Unknown error") : null;
   return (
     <div className="habit-modal-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <section className="panel habit-modal jw-research-modal" role="dialog" aria-modal="true">
@@ -53,7 +55,18 @@ export function ResearchModal({ company, role, onClose }: { company: string; rol
           </button>
         </header>
         {state.status === "loading" && <p className="field-hint">Researching with Grounding with Google Search…</p>}
-        {state.status === "error" && <p className="form-error">{state.error}</p>}
+        {errorView && (
+          <div className="jw-assistant-error" role="alert">
+            <p className="jw-assistant-error-kicker">Cloud AI</p>
+            <h3 className="jw-assistant-error-title">{errorView.title}</h3>
+            <p className="jw-assistant-error-body">{errorView.body}</p>
+            {errorView.helpUrl ? (
+              <a className="btn btn-ghost btn-sm jw-assistant-error-link" href={errorView.helpUrl} target="_blank" rel="noopener noreferrer">
+                {errorView.helpLabel || "Learn more"}
+              </a>
+            ) : null}
+          </div>
+        )}
         {state.result && (
           <>
             <SimpleMarkdown text={state.result.text} />

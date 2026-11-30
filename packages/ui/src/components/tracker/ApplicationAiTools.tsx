@@ -1,140 +1,86 @@
-import { detectLanguage, type Application, type Job } from "@soarli/core";
-import type { ChatSession } from "firebase/ai";
-import { useEffect, useRef, useState } from "react";
-import { CloudDeclined, cloudLinkedInMessage, startInterviewPrep } from "../../services/cloud.ts";
+import type { Application, Job } from "@soarli/core";
+import { useState } from "react";
 import { sendDirectApplication } from "../../services/data.ts";
 import { useSoarli } from "../../state/SoarliProvider.tsx";
-import { WhereBadge } from "../Badge.tsx";
-import { ResearchModal } from "../ResearchModal.tsx";
-import { SimpleMarkdown } from "../SimpleMarkdown.tsx";
 
-/** Cloud helpers for a tracked application. Each one shows the privacy preview first. */
-export function ApplicationAiTools({ app, job, onUpdate }: { app: Application; job?: Job; onUpdate: (a: Application) => Promise<void> }) {
-  const ctx = useSoarli();
-  const [research, setResearch] = useState(false);
-  const [prep, setPrep] = useState(false);
+/**
+ * Short line shown in Soarli chat for Research company.
+ * The cloud call uses the full researchPrompt(company, role) briefing template.
+ */
+export function companyResearchChatPrompt(company: string, role: string): string {
+  return `I'm preparing for an interview at **${company}** for the position of **${role}**, give me an overview about company.`;
+}
+
+/**
+ * Short line shown in Soarli chat for Interview prep.
+ * The cloud call uses interviewPrepBriefingPrompt with tracker + profile context.
+ */
+export function interviewPrepChatPrompt(company: string, role: string): string {
+  return `Help me prepare for interviews at **${company}** for the **${role}**.`;
+}
+
+export function linkedInRedraftChatPrompt(company: string, role: string, hrFirstName?: string): string {
+  const to = hrFirstName?.trim() ? ` addressed to ${hrFirstName.trim()}` : "";
+  return [
+    `Draft a concise LinkedIn outreach message${to} for the ${role} role at ${company}.`,
+    "Write 2–3 sentences in first person, professional tone, no placeholders, explaining interest and fit.",
+  ].join(" ");
+}
+
+/** AI helpers open Soarli with a prepared prompt for this application. */
+export function ApplicationAiTools({
+  app,
+  job,
+  onAskSoarli,
+}: {
+  app: Application;
+  job?: Job;
+  onUpdate: (a: Application) => Promise<void>;
+  onAskSoarli?: (prompt: string) => void;
+}) {
   const [direct, setDirect] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const hrFirst = app.card?.hrContact?.name?.split(" ")[0];
 
-  const fail = (e: unknown) => {
-    if (!(e instanceof CloudDeclined)) ctx.toast(e instanceof Error ? e.message : String(e), "error");
-  };
-
-  async function rewriteMessage() {
-    setBusy(true);
-    try {
-      const language = detectLanguage(app.job_description || app.vacancy_title);
-      const text = await cloudLinkedInMessage(ctx, { title: app.vacancy_title, company: app.company_name }, { language, hrContact: app.card?.hrContact ?? null });
-      if (app.card) await onUpdate({ ...app, card: { ...app.card, linkedinMessage: text } });
-      ctx.toast("New LinkedIn message drafted in the cloud", "success");
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(false);
-    }
+  function ask(prompt: string) {
+    onAskSoarli?.(prompt);
   }
 
   return (
     <div className="jw-ai-tools">
       <h4 className="jw-md-h">AI helpers</h4>
       <div className="form-actions">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setResearch(true)}>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          disabled={!onAskSoarli}
+          onClick={() => ask(companyResearchChatPrompt(app.company_name, app.vacancy_title))}
+        >
           Research company ☁️
         </button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPrep(true)}>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          disabled={!onAskSoarli}
+          onClick={() => ask(interviewPrepChatPrompt(app.company_name, app.vacancy_title))}
+        >
           Interview prep chat ☁️
         </button>
-        {app.card && (
-          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={rewriteMessage}>
-            Redraft message ☁️
-          </button>
-        )}
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          disabled={!onAskSoarli}
+          onClick={() => ask(linkedInRedraftChatPrompt(app.company_name, app.vacancy_title, hrFirst))}
+        >
+          Redraft message ☁️
+        </button>
         {job?.directApply && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDirect(true)}>
             Direct apply…
           </button>
         )}
       </div>
-      <p className="field-hint">☁️ = cloud. You see exactly what is sent before anything leaves this device.</p>
-      {research && <ResearchModal company={app.company_name} role={app.vacancy_title} onClose={() => setResearch(false)} />}
-      {prep && <InterviewPrep app={app} onClose={() => setPrep(false)} />}
+      <p className="field-hint">☁️ = opens a new Soarli chat with a ready prompt (same as typing it yourself).</p>
       {direct && job && <DirectApplyModal job={job} onClose={() => setDirect(false)} />}
-    </div>
-  );
-}
-
-function InterviewPrep({ app, onClose }: { app: Application; onClose: () => void }) {
-  const ctx = useSoarli();
-  const [chat, setChat] = useState<ChatSession | null>(null);
-  const [log, setLog] = useState<Array<{ role: "you" | "coach"; text: string }>>([]);
-  const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const started = useRef(false);
-
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    startInterviewPrep(ctx, { title: app.vacancy_title, company: app.company_name })
-      .then(async (c) => {
-        setChat(c);
-        setBusy(true);
-        const r = await c.sendMessage("Start: ask me the first interview question.");
-        setLog([{ role: "coach", text: r.response.text() }]);
-        setBusy(false);
-      })
-      .catch((e) => {
-        if (!(e instanceof CloudDeclined)) ctx.toast(e instanceof Error ? e.message : String(e), "error");
-        onClose();
-      });
-  }, []);
-
-  async function send(e: React.FormEvent) {
-    e.preventDefault();
-    if (!chat || !input.trim()) return;
-    const text = input.trim();
-    setInput("");
-    setLog((l) => [...l, { role: "you", text }]);
-    setBusy(true);
-    try {
-      const r = await chat.sendMessage(text);
-      setLog((l) => [...l, { role: "coach", text: r.response.text() }]);
-    } catch (err) {
-      ctx.toast(err instanceof Error ? err.message : String(err), "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!chat) return null;
-  return (
-    <div className="habit-modal-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <section className="panel habit-modal jw-research-modal" role="dialog" aria-modal="true">
-        <header className="habit-modal-head">
-          <div>
-            <p className="habit-detail-kicker">Interview prep · {app.company_name}</p>
-            <h2 className="panel-title">
-              {app.vacancy_title} <WhereBadge where="CLOUD" engine="cloud" />
-            </h2>
-          </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-            ×
-          </button>
-        </header>
-        <div className="jw-chat">
-          {log.map((m, i) => (
-            <div key={i} className={`jw-chat-msg is-${m.role}`}>
-              {m.role === "coach" ? <SimpleMarkdown text={m.text} /> : <p>{m.text}</p>}
-            </div>
-          ))}
-          {busy && <p className="field-hint">Thinking…</p>}
-        </div>
-        <form className="jw-chat-form" onSubmit={send}>
-          <input className="input" placeholder="Your answer (avoid personal details)" value={input} onChange={(e) => setInput(e.target.value)} disabled={busy} />
-          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
-            Send
-          </button>
-        </form>
-      </section>
     </div>
   );
 }

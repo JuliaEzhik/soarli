@@ -8,6 +8,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   permanentOnly: false,
   needsVisaSponsorship: false,
   germanLevel: "none",
+  languages: [],
   countries: ["DE"],
   cities: [],
   companiesInclude: [],
@@ -30,6 +31,13 @@ export function normalizePreferences(raw: Partial<Preferences> | undefined): Pre
   p.companiesExclude = p.companiesExclude ?? [];
   p.companySizes = p.companySizes ?? [];
   p.salaryCeiling = p.salaryCeiling ?? 0;
+  p.languages = Array.isArray(incoming.languages) ? incoming.languages.filter((l) => l?.code) : p.languages ?? [];
+  // Migrate older profiles that only had germanLevel.
+  if (!p.languages.length && p.germanLevel && p.germanLevel !== "none") {
+    p.languages = [{ code: "de", level: p.germanLevel }];
+  }
+  const de = p.languages.find((l) => l.code.toLowerCase() === "de");
+  p.germanLevel = de?.level ?? (p.languages.length ? "none" : p.germanLevel || "none");
   return p;
 }
 

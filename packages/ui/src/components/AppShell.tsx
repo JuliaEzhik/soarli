@@ -2,7 +2,7 @@ import { signOut } from "firebase/auth";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSoarli } from "../state/SoarliProvider.tsx";
 import { useSoarliData } from "../state/useSoarliData.ts";
-import { SoarliAssistantView } from "./assistant/SoarliAssistantView.tsx";
+import { queueSoarliAsk, SoarliAssistantView } from "./assistant/SoarliAssistantView.tsx";
 import { AIStatus } from "./AIStatus.tsx";
 import { AuthPanel, type DemoCredentials } from "./AuthPanel.tsx";
 import { BrandMark } from "./BrandMark.tsx";
@@ -30,19 +30,32 @@ function SignedIn({ extraTabs, compact, onSignOut }: { extraTabs: ExtraTab[]; co
   const { user } = useSoarli();
   const data = useSoarliData();
   const tabs = [
-    ...extraTabs.map((t) => ({ id: t.id, label: t.label })),
-    { id: "feed", label: "New positions" },
-    { id: "tracker", label: `My applications${data.applications.length ? ` (${data.applications.length})` : ""}` },
-    { id: "soarli", label: "Soarli" },
-    { id: "settings", label: "Settings" },
+    ...extraTabs.map((t) => ({ id: t.id, label: t.label, short: t.label })),
+    { id: "feed", label: "New positions", short: "New" },
+    {
+      id: "tracker",
+      label: `My applications${data.applications.length ? ` (${data.applications.length})` : ""}`,
+      short: data.applications.length ? `Apps (${data.applications.length})` : "Apps",
+    },
+    { id: "soarli", label: "Soarli", short: "Soarli" },
+    { id: "settings", label: "Settings", short: "Settings" },
   ];
   const [tab, setTab] = useState(tabs[0].id);
   const [keepSoarli, setKeepSoarli] = useState(false);
+  const [soarliAsk, setSoarliAsk] = useState<{ id: string; text: string } | null>(null);
   const extra = extraTabs.find((t) => t.id === tab);
 
   useEffect(() => {
     if (tab === "soarli") setKeepSoarli(true);
   }, [tab]);
+
+  function askSoarli(text: string) {
+    // Queue first so Soarli mounts with the prompt already in the chat.
+    const ask = queueSoarliAsk(text);
+    setKeepSoarli(true);
+    setSoarliAsk(ask);
+    setTab("soarli");
+  }
 
   return (
     <div className={`jw-app${compact ? " is-compact" : ""}`}>
@@ -58,24 +71,28 @@ function SignedIn({ extraTabs, compact, onSignOut }: { extraTabs: ExtraTab[]; co
         </div>
         <AIStatus />
         <div className="jw-user">
-          <span className="field-hint">{user?.isAnonymous ? "Guest" : user?.email}</span>
+          <span className="field-hint jw-user-email">{user?.isAnonymous ? "Guest" : user?.email}</span>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onSignOut}>
             Sign out
           </button>
         </div>
       </header>
-      <nav className="jw-tabs" role="tablist">
+      <nav className="jw-tabs" role="tablist" aria-label="Main">
         {tabs.map((t, i) => (
           <button
             key={t.id}
             type="button"
             role="tab"
             aria-selected={tab === t.id}
+            aria-label={t.label}
             data-tone={TAB_TONES[i % TAB_TONES.length]}
             className={`jw-tab${tab === t.id ? " is-active" : ""}`}
             onClick={() => setTab(t.id)}
           >
-            {t.label}
+            <span className="jw-tab-full">{t.label}</span>
+            <span className="jw-tab-short" aria-hidden="true">
+              {t.short}
+            </span>
           </button>
         ))}
       </nav>
@@ -84,11 +101,19 @@ function SignedIn({ extraTabs, compact, onSignOut }: { extraTabs: ExtraTab[]; co
         {tab === "feed" && (
           <FeedView jobs={data.jobs} applications={data.applications} newIds={data.newIds} onSeed={data.seed} onOpenSettings={() => setTab("settings")} />
         )}
-        {tab === "tracker" && <TrackerView applications={data.applications} jobsById={data.jobsById} />}
+        {tab === "tracker" && (
+          <TrackerView applications={data.applications} jobsById={data.jobsById} onAskSoarli={askSoarli} />
+        )}
         {/* Keep Soarli mounted after first visit so composer draft + chat survive tab switches. */}
         {keepSoarli ? (
           <div hidden={tab !== "soarli"}>
-            <SoarliAssistantView applications={data.applications} feeds={data.feeds} jobs={data.jobs} />
+            <SoarliAssistantView
+              applications={data.applications}
+              feeds={data.feeds}
+              jobs={data.jobs}
+              pendingAsk={soarliAsk}
+              onPendingAskConsumed={() => setSoarliAsk(null)}
+            />
           </div>
         ) : null}
         {tab === "settings" && <SettingsView feeds={data.feeds} />}

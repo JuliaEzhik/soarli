@@ -28,7 +28,15 @@ export interface AssistantRichChoices {
   choices: AssistantChoiceOption[];
 }
 
-export type AssistantRichContent = AssistantRichFitCompare | AssistantRichChoices;
+export interface AssistantRichError {
+  kind: "error";
+  title: string;
+  body: string;
+  helpUrl?: string;
+  helpLabel?: string;
+}
+
+export type AssistantRichContent = AssistantRichFitCompare | AssistantRichChoices | AssistantRichError;
 
 export interface AssistantMessage {
   id: string;

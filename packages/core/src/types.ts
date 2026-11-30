@@ -80,6 +80,13 @@ export type CompanySize = "startup" | "smb" | "mid" | "large";
 /** Remote preference for matching. */
 export type RemotePreference = "ok" | "only" | "no";
 
+/** CEFR (or native) level for a language the candidate speaks. */
+export interface LanguageSkill {
+  /** BCP-ish short code: de, en, fr, … */
+  code: string;
+  level: GermanLevel;
+}
+
 /** Personal preferences. Stored only locally (IndexedDB / chrome.storage.local). */
 export interface Preferences {
   salaryFloor: number;
@@ -87,7 +94,13 @@ export interface Preferences {
   salaryCeiling: number;
   permanentOnly: boolean;
   needsVisaSponsorship: boolean;
+  /**
+   * German CEFR level — kept for dealbreakers / older profiles.
+   * Synced from `languages` when a German entry exists.
+   */
   germanLevel: GermanLevel;
+  /** Languages the candidate speaks (UI). German entry drives germanLevel. */
+  languages: LanguageSkill[];
   /** ISO-ish country codes from SEARCH_COUNTRIES. Default: Germany. */
   countries: string[];
   cities: string[];
