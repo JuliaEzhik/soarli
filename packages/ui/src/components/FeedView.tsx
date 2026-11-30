@@ -10,7 +10,7 @@ import {
 } from "@soarli/core";
 import { useEffect, useMemo, useState } from "react";
 import { createApplicationDoc } from "../services/data.ts";
-import { isJobAlreadyApplied } from "../services/assistant/matchers.ts";
+import { isJobAlreadyApplied, isSeedJobAppliedById } from "../services/assistant/matchers.ts";
 import { useSoarli } from "../state/SoarliProvider.tsx";
 import { useAnalyses } from "../state/useAnalyses.ts";
 import { WhereBadge } from "./Badge.tsx";
@@ -49,7 +49,12 @@ export function FeedView({
   // Admit newly arrived roles onto the sticky board (local only).
   useEffect(() => {
     const admit = jobs
-      .filter((j) => shouldAdmitToBoard(j) && !isJobAlreadyApplied(j, applications) && !dismissed.has(j.id) && !boardIds.has(j.id))
+      .filter((j) => {
+        if (!shouldAdmitToBoard(j) || dismissed.has(j.id) || boardIds.has(j.id)) return false;
+        // Don't auto-bring back seed ads the user already Applied — daily/manual refresh does that.
+        if (isSeedJobAppliedById(j, applications)) return false;
+        return !isJobAlreadyApplied(j, applications);
+      })
       .map((j) => j.id);
     if (!admit.length) return;
     void updateProfile((p) => ({
@@ -59,10 +64,12 @@ export function FeedView({
   }, [jobs, applications, dismissed, boardIds, updateProfile]);
 
   // Drop board cards that already match a tracker application (including apps without jobId).
+  // Keep demo seed ads on the board so the feed stays useful for demos every day.
   useEffect(() => {
     const stale = [...boardIds].filter((id) => {
       const job = jobs.find((j) => j.id === id);
-      return job ? isJobAlreadyApplied(job, applications) : false;
+      if (!job || job.postedBy === "seed") return false;
+      return isJobAlreadyApplied(job, applications);
     });
     if (!stale.length) return;
     const staleIds = new Set(stale);
@@ -189,9 +196,9 @@ export function FeedView({
                 Score {unscored.length} jobs
               </button>
             )}
-            {!candidates.length && !freshJobs.length && onSeed && (
+            {onSeed && (!candidates.length || (!matches.length && !running && pending === 0)) && (
               <button type="button" className="btn btn-primary btn-sm" onClick={onSeed}>
-                Load demo jobs
+                {candidates.length ? "Refresh demo jobs" : "Load demo jobs"}
               </button>
             )}
           </div>

@@ -130,10 +130,18 @@ function titleOverlap(a: string, b: string): boolean {
 
 /** True when this board job matches an existing application (by jobId or company+title). */
 export function isJobAlreadyApplied(job: Job, applications: Application[]): boolean {
+  // Demo seed ads stay visible while on the board; Applied only removes them via boardJobIds.
+  // Fuzzy company/title must not hide them or one demo run empties New positions forever.
+  if (job.postedBy === "seed") return false;
   if (applications.some((a) => a.jobId && a.jobId === job.id)) return true;
   const jc = norm(job.company);
   const jt = norm(job.title);
   return applications.some((a) => companyOverlap(norm(a.company_name), jc) && titleOverlap(norm(a.vacancy_title), jt));
+}
+
+/** Seed jobs previously Applied via jobId — used to avoid auto-re-admitting them. */
+export function isSeedJobAppliedById(job: Job, applications: Application[]): boolean {
+  return job.postedBy === "seed" && applications.some((a) => a.jobId && a.jobId === job.id);
 }
 
 /** New positions candidates: on board, not dismissed, not already applied (even without jobId). */

@@ -22,7 +22,7 @@ function localDayKey(now = new Date()): string {
 
 /** Live Firestore data for the signed-in user: public feed + private manual jobs + feeds + tracker. */
 export function useSoarliData() {
-  const { services, user, toast } = useSoarli();
+  const { services, user, toast, updateProfile } = useSoarli();
   const [publicJobs, setPublicJobs] = useState<Job[]>([]);
   const [userJobs, setUserJobs] = useState<Job[]>([]);
   const [feeds, setFeeds] = useState<FeedDoc[]>([]);
@@ -49,7 +49,18 @@ export function useSoarliData() {
     return () => unsubs.forEach((u) => u());
   }, [services.db, uid, toast]);
 
-  // Once per local day: create missing demo jobs and re-date seed posts in Firestore.
+  const restoreDemoBoard = useCallback(async () => {
+    const ids = DEMO_SEEDS.map((s) => s.id);
+    const idSet = new Set(ids);
+    await updateProfile((p) => ({
+      ...p,
+      // Bring demo ads back even after Applied / Not for me.
+      dismissals: p.dismissals.filter((d) => !idSet.has(d.jobId)),
+      boardJobIds: [...new Set([...(p.boardJobIds ?? []), ...ids])].slice(-500),
+    }));
+  }, [updateProfile]);
+
+  // Once per local day: create/re-date demo jobs and put them back on the board.
   useEffect(() => {
     if (!uid) return;
     let cancelled = false;
@@ -63,19 +74,21 @@ export function useSoarliData() {
       try {
         await seedPublicJobs(services.db, uid, DEMO_SEEDS);
         if (cancelled) return;
+        await restoreDemoBoard();
         try {
           localStorage.setItem(DEMO_FRESHEN_KEY, day);
         } catch {
           /* ignore */
         }
       } catch {
-        /* offline / rules — client-side freshen still keeps the UI current */
+        /* offline / rules — still restore the local board so the UI has something to show */
+        if (!cancelled) await restoreDemoBoard();
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [services.db, uid]);
+  }, [services.db, uid, restoreDemoBoard]);
 
   const jobs = useMemo(() => {
     const subscribed = new Set(feeds.filter((f) => uid && f.subscribers?.includes(uid)).map((f) => f.id));
@@ -91,6 +104,7 @@ export function useSoarliData() {
   const seed = useCallback(async () => {
     if (!uid) return;
     const { created, refreshed } = await seedPublicJobs(services.db, uid, DEMO_SEEDS);
+    await restoreDemoBoard();
     try {
       localStorage.setItem(DEMO_FRESHEN_KEY, localDayKey());
     } catch {
@@ -98,8 +112,8 @@ export function useSoarliData() {
     }
     if (created) toast(`Loaded ${created} demo jobs`, "success");
     else if (refreshed) toast(`Demo jobs refreshed for today (${refreshed})`, "success");
-    else toast("Demo jobs are already up to date", "success");
-  }, [services.db, uid, toast]);
+    else toast("Demo jobs are back on your board", "success");
+  }, [services.db, uid, toast, restoreDemoBoard]);
 
   return { jobs, publicJobs, jobsById, feeds, applications, newIds, seed };
 }
