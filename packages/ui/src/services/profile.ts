@@ -22,6 +22,11 @@ export interface LocalProfile {
   dismissals: Dismissal[];
   /** User closed the “import your CV” feed notice. */
   hideCvHint?: boolean;
+  /**
+   * Jobs that landed on New positions and stay until Applied / Not for me.
+   * Ingest only admits today’s posts; once listed they remain across days.
+   */
+  boardJobIds?: string[];
 }
 
 export const EMPTY_PROFILE: LocalProfile = {
@@ -34,6 +39,7 @@ export const EMPTY_PROFILE: LocalProfile = {
   customSources: [],
   dismissals: [],
   hideCvHint: false,
+  boardJobIds: [],
 };
 
 const PROFILE_KEY = "profile";

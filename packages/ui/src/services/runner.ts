@@ -81,16 +81,32 @@ export class FirebaseRunner implements ModelRunner {
     if (mode === "ONLY_ON_DEVICE" && (await deviceStatus()) !== "available") throw new Error("Gemini Nano is not ready on this device.");
   }
 
+  private async generateWithBudget(mode: Mode, prompt: string, schema?: object): Promise<EnhancedGenerateContentResponse> {
+    const ms = mode === "ONLY_ON_DEVICE" ? 8000 : 45000;
+    const work = this.model(mode, schema).generateContent(prompt).then((r) => r.response);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        work,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error(mode === "ONLY_ON_DEVICE" ? "On-device model timed out." : "Cloud model timed out.")), ms);
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   async json(mode: Mode, prompt: string, schema: object): Promise<{ data: unknown; where: Where }> {
     await this.ensureDevice(mode);
-    const res = await this.model(mode, schema).generateContent(prompt);
-    return { data: parseModelJson(res.response.text()), where: whereFrom(res.response, mode) };
+    const response = await this.generateWithBudget(mode, prompt, schema);
+    return { data: parseModelJson(response.text()), where: whereFrom(response, mode) };
   }
 
   async text(mode: Mode, prompt: string): Promise<{ text: string; where: Where }> {
     await this.ensureDevice(mode);
-    const res = await this.model(mode).generateContent(prompt);
-    return { text: res.response.text(), where: whereFrom(res.response, mode) };
+    const response = await this.generateWithBudget(mode, prompt);
+    return { text: response.text(), where: whereFrom(response, mode) };
   }
 
   /** Grounding with Google Search is cloud-only, so this uses a plain cloud model. */

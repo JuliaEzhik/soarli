@@ -1,12 +1,28 @@
-import { buildCardSnapshot, createApplication, isFreshJob, type Analysis, type Application, type Job } from "@soarli/core";
-import { useMemo, useState } from "react";
+import {
+  applicationsToday,
+  buildCardSnapshot,
+  createApplication,
+  dismissalsToday,
+  isFreshJob,
+  type Analysis,
+  type Application,
+  type Job,
+} from "@soarli/core";
+import { useEffect, useMemo, useState } from "react";
 import { createApplicationDoc } from "../services/data.ts";
+import { isJobAlreadyApplied } from "../services/assistant/matchers.ts";
 import { useSoarli } from "../state/SoarliProvider.tsx";
 import { useAnalyses } from "../state/useAnalyses.ts";
 import { WhereBadge } from "./Badge.tsx";
 import { JobCard } from "./JobCard.tsx";
 import { MotivationPanel } from "./MotivationPanel.tsx";
 import { ResearchModal } from "./ResearchModal.tsx";
+
+/** New posts join the board; seed/employer/user posts always can. Once on the board they stay until Applied / Not for me. */
+function shouldAdmitToBoard(job: Job): boolean {
+  if (job.postedBy === "user" || job.postedBy === "employer" || job.postedBy === "seed") return true;
+  return isFreshJob(job);
+}
 
 export function FeedView({
   jobs,
@@ -27,9 +43,42 @@ export function FeedView({
   const [research, setResearch] = useState<{ company: string; role: string } | null>(null);
 
   const freshJobs = useMemo(() => jobs.filter((j) => isFreshJob(j)), [jobs]);
-  const appliedJobIds = useMemo(() => new Set(applications.map((a) => a.jobId).filter(Boolean)), [applications]);
   const dismissed = useMemo(() => new Set(profile.dismissals.map((d) => d.jobId)), [profile.dismissals]);
-  const candidates = useMemo(() => freshJobs.filter((j) => !appliedJobIds.has(j.id) && !dismissed.has(j.id)), [freshJobs, appliedJobIds, dismissed]);
+  const boardIds = useMemo(() => new Set(profile.boardJobIds ?? []), [profile.boardJobIds]);
+
+  // Admit newly arrived roles onto the sticky board (local only).
+  useEffect(() => {
+    const admit = jobs
+      .filter((j) => shouldAdmitToBoard(j) && !isJobAlreadyApplied(j, applications) && !dismissed.has(j.id) && !boardIds.has(j.id))
+      .map((j) => j.id);
+    if (!admit.length) return;
+    void updateProfile((p) => ({
+      ...p,
+      boardJobIds: [...new Set([...(p.boardJobIds ?? []), ...admit])].slice(-500),
+    }));
+  }, [jobs, applications, dismissed, boardIds, updateProfile]);
+
+  // Drop board cards that already match a tracker application (including apps without jobId).
+  useEffect(() => {
+    const stale = [...boardIds].filter((id) => {
+      const job = jobs.find((j) => j.id === id);
+      return job ? isJobAlreadyApplied(job, applications) : false;
+    });
+    if (!stale.length) return;
+    const staleIds = new Set(stale);
+    void updateProfile((p) => ({
+      ...p,
+      boardJobIds: (p.boardJobIds ?? []).filter((id) => !staleIds.has(id)),
+    }));
+  }, [jobs, applications, boardIds, updateProfile]);
+
+  const candidates = useMemo(
+    () =>
+      jobs
+        .filter((j) => boardIds.has(j.id) && !dismissed.has(j.id) && !isJobAlreadyApplied(j, applications))
+        .sort((a, b) => b.postedAt - a.postedAt),
+    [jobs, boardIds, dismissed, applications],
+  );
   const { analyses, pending, running, paused, stop, run } = useAnalyses(candidates);
 
   const matches = candidates.filter((j) => analyses[j.id]?.passes);
@@ -37,6 +86,13 @@ export function FeedView({
   const unscored = candidates.filter((j) => !analyses[j.id]);
   const noCv = profile.cvText.trim().length < 50;
   const showCvHint = noCv && !profile.hideCvHint;
+
+  // Day overview "I sent you N" = cards on the main board today (not dealbreaker rejects).
+  const sentToday = useMemo(() => {
+    const appliedN = applicationsToday(applications).length;
+    const dismissedN = dismissalsToday(profile.dismissals).length;
+    return matches.length + appliedN + dismissedN;
+  }, [matches.length, applications, profile.dismissals]);
 
   async function markApplied(job: Job, analysis?: Analysis) {
     if (!user) return;
@@ -53,6 +109,10 @@ export function FeedView({
       jobId: job.id,
     });
     await createApplicationDoc(services.db, user.uid, app, job.id);
+    await updateProfile((p) => ({
+      ...p,
+      boardJobIds: (p.boardJobIds ?? []).filter((id) => id !== job.id),
+    }));
     toast(`Moved “${card.title}” to My applications`, "success");
   }
 
@@ -60,6 +120,7 @@ export function FeedView({
     await updateProfile((p) => ({
       ...p,
       dismissals: [...p.dismissals, { jobId: job.id, title: job.title, company: job.company, reason, at: Date.now() }].slice(-300),
+      boardJobIds: (p.boardJobIds ?? []).filter((id) => id !== job.id),
     }));
   }
 
@@ -80,49 +141,14 @@ export function FeedView({
   };
 
   return (
-    <section className="jw-feed" aria-labelledby="jw-feed-title">
-      <MotivationPanel applications={applications} matches={matches.length} sentToday={freshJobs.length} />
-      <header className="panel reading-toolbar jw-feed-toolbar">
-        <div>
-          <h2 className="panel-title" id="jw-feed-title">
-            New positions
-          </h2>
-          <p className="panel-desc">
-            {matches.length} matches today
-            {running && pending > 0 && <> · scoring {pending} more…</>}
-            {paused && pending > 0 && <> · paused · {pending} left</>}
-          </p>
-        </div>
-        <div className="form-actions">
-          {(running || (!paused && pending > 0)) && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={stop}>
-              Stop scoring
-            </button>
-          )}
-          {(paused || (!running && unscored.length > 0)) && (
-            <button type="button" className="btn btn-primary btn-sm" onClick={run}>
-              {paused ? `Score ${unscored.length || "today's"} jobs` : `Score ${unscored.length} left`}
-            </button>
-          )}
-          {onOpenSettings && (
-            <button type="button" className="icon-btn" onClick={onOpenSettings} aria-label="Settings" title="Settings">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path
-                  d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                />
-                <path
-                  d="M19.4 13.5a1.4 1.4 0 0 0 .3 1.5l.1.1a1.8 1.8 0 1 1-2.5 2.5l-.1-.1a1.4 1.4 0 0 0-1.5-.3 1.4 1.4 0 0 0-.8 1.3V18a1.8 1.8 0 1 1-3.6 0v-.1a1.4 1.4 0 0 0-.9-1.3 1.4 1.4 0 0 0-1.5.3l-.1.1a1.8 1.8 0 1 1-2.5-2.5l.1-.1a1.4 1.4 0 0 0 .3-1.5 1.4 1.4 0 0 0-1.3-.8H6a1.8 1.8 0 1 1 0-3.6h.1a1.4 1.4 0 0 0 1.3-.9 1.4 1.4 0 0 0-.3-1.5l-.1-.1a1.8 1.8 0 1 1 2.5-2.5l.1.1a1.4 1.4 0 0 0 1.5.3h.1a1.4 1.4 0 0 0 .8-1.3V6a1.8 1.8 0 1 1 3.6 0v.1a1.4 1.4 0 0 0 .8 1.3 1.4 1.4 0 0 0 1.5-.3l.1-.1a1.8 1.8 0 1 1 2.5 2.5l-.1.1a1.4 1.4 0 0 0-.3 1.5v.1a1.4 1.4 0 0 0 1.3.8H18a1.8 1.8 0 1 1 0 3.6h-.1a1.4 1.4 0 0 0-1.3.8Z"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
-          )}
-        </div>
-      </header>
+    <section className="jw-feed" aria-label="New positions">
+      <MotivationPanel
+        applications={applications}
+        matches={matches.length}
+        sentToday={sentToday}
+        onOpenSettings={onOpenSettings}
+        scoring={{ running, paused, pending, unscored: unscored.length, onStop: stop, onRun: run }}
+      />
 
       {showCvHint && (
         <aside className="panel jw-hint" role="status">
@@ -147,19 +173,23 @@ export function FeedView({
         {!matches.length && (
           <div className="panel empty-state">
             <h2 className="empty-title">
-              {running || (!paused && pending > 0) ? "Scoring today's jobs on your device…" : paused && pending > 0 ? "Scoring paused" : "No matches from today yet"}
+              {running || (!paused && pending > 0)
+                ? "Scoring jobs on your device…"
+                : paused && pending > 0
+                  ? "Scoring paused"
+                  : "Board is clear"}
             </h2>
             <p className="empty-text">
               {paused && pending > 0
-                ? "Hit Score to continue matching on this device. Only roles posted today are considered."
-                : "Only roles posted today from your company feeds appear here. Older postings stay out of the way."}
+                ? "Hit Score to continue matching on this device. Roles stay here until you mark Applied or Not for me."
+                : "New roles stay on this board until you press Applied or Not for me."}
             </p>
             {paused && unscored.length > 0 && (
               <button type="button" className="btn btn-primary btn-sm" onClick={run}>
                 Score {unscored.length} jobs
               </button>
             )}
-            {!freshJobs.length && onSeed && (
+            {!candidates.length && !freshJobs.length && onSeed && (
               <button type="button" className="btn btn-primary btn-sm" onClick={onSeed}>
                 Load demo jobs
               </button>

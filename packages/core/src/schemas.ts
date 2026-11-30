@@ -84,6 +84,43 @@ export const MESSAGE_SCHEMA = {
   required: ["message"],
 } as const;
 
+export const RECRUITING_EMAIL_CATEGORIES = ["confirmation", "rejection", "interview", "other"] as const;
+
+/** Structured on-device parse of a pasted recruiting email. Empty strings = unknown. */
+export const RECRUITING_EMAIL_SCHEMA = {
+  type: "object",
+  properties: {
+    category: enumOf(RECRUITING_EMAIL_CATEGORIES),
+    confidence: num,
+    company: str,
+    role: str,
+    stageName: str,
+    interviewDate: str,
+    interviewTime: str,
+    interviewers: str,
+    meetingUrl: str,
+    format: str,
+    topics: str,
+    preparation: str,
+    note: str,
+  },
+  required: [
+    "category",
+    "confidence",
+    "company",
+    "role",
+    "stageName",
+    "interviewDate",
+    "interviewTime",
+    "interviewers",
+    "meetingUrl",
+    "format",
+    "topics",
+    "preparation",
+    "note",
+  ],
+} as const;
+
 function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return typeof value === "string" && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
 }

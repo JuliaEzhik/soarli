@@ -1,6 +1,7 @@
 import { createUserWithEmailAndPassword, signInAnonymously, signInWithEmailAndPassword } from "firebase/auth";
 import { useState } from "react";
 import { useSoarli } from "../state/SoarliProvider.tsx";
+import { BrandMark } from "./BrandMark.tsx";
 
 export interface DemoCredentials {
   email: string;
@@ -42,7 +43,9 @@ export function AuthPanel({ demo }: { demo?: DemoCredentials }) {
     <div className="jw-auth">
       <section className="panel jw-auth-card">
         <p className="jw-eyebrow">
-          <span>Soarli</span>
+          <span>
+            <BrandMark />
+          </span>
           <span>On-device AI</span>
           <span>Europe</span>
         </p>

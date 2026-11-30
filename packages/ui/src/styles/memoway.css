@@ -10,6 +10,8 @@
   /* Brand — quiet take on Spezlwirtschaft paper/ink: warm, clear, no graffiti motion */
   --font-body: "Archivo", "Segoe UI", sans-serif;
   --font-display: "Archivo", "Segoe UI", sans-serif;
+  --font-poster: "Anton", "Impact", "Arial Narrow Bold", sans-serif;
+  --font-marker: "Permanent Marker", "Comic Sans MS", cursive;
 
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -565,7 +567,9 @@ select.input {
 
 /* Freeze page behind any open modal */
 html:has(.habit-modal-backdrop),
-body:has(.habit-modal-backdrop) {
+body:has(.habit-modal-backdrop),
+html:has(.jw-dismiss-backdrop),
+body:has(.jw-dismiss-backdrop) {
   overflow: hidden;
   overscroll-behavior: none;
   touch-action: none;

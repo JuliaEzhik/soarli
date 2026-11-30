@@ -19,14 +19,34 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-function ScoreRound({ score, where, engine }: { score: number; where?: Where; engine?: Engine }) {
-  const label =
-    score > 0
-      ? `Match ${score}%${engine === "nano" ? " · Gemini Nano" : engine === "rules" ? " · on-device rules" : where === "CLOUD" ? " · cloud" : ""}`
-      : "No match score yet";
+/** Memoway-style goal ring: progress arc + percent so “fit” is obvious at a glance. */
+function FitRing({ score, where, engine }: { score: number; where?: Where; engine?: Engine }) {
+  const ready = score > 0;
+  const pct = Math.max(0, Math.min(100, Math.round(score)));
+  const r = 18;
+  const c = 2 * Math.PI * r;
+  const dash = ready ? (pct / 100) * c : 0;
+  const tone = !ready ? "is-empty" : pct >= 80 ? "is-high" : pct >= 55 ? "is-mid" : "is-low";
+  const label = ready
+    ? `Fit ${pct}%${engine === "nano" ? " · Gemini Nano" : engine === "rules" ? " · on-device rules" : where === "CLOUD" ? " · cloud" : ""}`
+    : "No fit score yet";
   return (
-    <span className={`jw-score-round${score > 0 ? "" : " is-empty"}`} title={label} aria-label={label}>
-      {score > 0 ? score : "—"}
+    <span className={`jw-fit-ring ${tone}`} title={label} aria-label={label}>
+      <svg className="jw-fit-ring-svg" viewBox="0 0 44 44" aria-hidden="true">
+        <circle className="jw-fit-ring-track" cx="22" cy="22" r={r} />
+        <circle
+          className="jw-fit-ring-arc"
+          cx="22"
+          cy="22"
+          r={r}
+          strokeDasharray={`${dash} ${c}`}
+          transform="rotate(-90 22 22)"
+        />
+      </svg>
+      <span className="jw-fit-ring-copy">
+        <strong>{ready ? `${pct}%` : "—"}</strong>
+        <em>fit</em>
+      </span>
     </span>
   );
 }
@@ -105,6 +125,69 @@ export function DealbreakerLine({ hits }: { hits: DealbreakerHit[] }) {
     <p className="jw-dealbreaker">
       ⛔ Dealbreaker: {hits.map((h) => h.reason).join("; ")} <WhereBadge where="LOCAL" engine="rules" />
     </p>
+  );
+}
+
+/** Small iMessage-style prompt for “Not for me” — optional reason, easy to close. */
+function DismissChat({
+  title,
+  reason,
+  onReason,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  reason: string;
+  onReason: (v: string) => void;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="jw-dismiss-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <section className="jw-dismiss-chat" role="dialog" aria-modal="true" aria-labelledby="jw-dismiss-title">
+        <header className="jw-dismiss-chat-head">
+          <div>
+            <p className="jw-dismiss-chat-kicker">Not for me</p>
+            <h2 id="jw-dismiss-title" className="jw-dismiss-chat-title">
+              {title}
+            </h2>
+          </div>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+            ×
+          </button>
+        </header>
+        <div className="jw-dismiss-bubbles">
+          <p className="jw-dismiss-bubble is-them">
+            Tell me why — I’ll use it to tune the next matches on this device (lower similar roles, keep your preferences sharper).
+          </p>
+          <form
+            className="jw-dismiss-composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              onConfirm();
+            }}
+          >
+            <textarea
+              className="jw-dismiss-input"
+              autoFocus
+              rows={3}
+              maxLength={200}
+              placeholder="e.g. too junior, wrong stack, fixed-term only, commute too far…"
+              value={reason}
+              onChange={(e) => onReason(e.target.value)}
+            />
+            <div className="jw-dismiss-chat-actions">
+              <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+                Keep it
+              </button>
+              <button type="submit" className="btn btn-pass btn-sm">
+                Hide &amp; remember
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -224,44 +307,42 @@ function JobDetailModal({
 
         {(onApplied || onDismiss) && (
           <div className="jw-job-modal-actions">
-            {asking ? (
-              <form
-                className="jw-dismiss-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  onDismiss?.(reason.trim());
+            {onApplied && (
+              <button
+                type="button"
+                className="btn btn-applied btn-sm"
+                onClick={() => {
+                  onApplied();
                   onClose();
                 }}
               >
-                <input className="input input-sm" autoFocus maxLength={140} placeholder="Why not? (optional, stays on this device)" value={reason} onChange={(e) => setReason(e.target.value)} />
-                <button type="submit" className="btn btn-ghost btn-sm">
-                  Hide
-                </button>
-              </form>
-            ) : (
-              <>
-                {onApplied && (
-                  <button
-                    type="button"
-                    className="btn btn-applied btn-sm"
-                    onClick={() => {
-                      onApplied();
-                      onClose();
-                    }}
-                  >
-                    ✅ Applied
-                  </button>
-                )}
-                {onDismiss && (
-                  <button type="button" className="btn btn-pass btn-sm" onClick={() => setAsking(true)}>
-                    ❌ Not for me
-                  </button>
-                )}
-              </>
+                ✅ Applied
+              </button>
+            )}
+            {onDismiss && (
+              <button type="button" className="btn btn-pass btn-sm" onClick={() => setAsking(true)}>
+                ❌ Not for me
+              </button>
             )}
           </div>
         )}
       </section>
+
+      {asking && onDismiss && (
+        <DismissChat
+          title={card.title}
+          reason={reason}
+          onReason={setReason}
+          onClose={() => {
+            setAsking(false);
+            setReason("");
+          }}
+          onConfirm={() => {
+            onDismiss(reason.trim());
+            onClose();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -317,7 +398,7 @@ export function JobCard({
                 {card.title}
               </a>
             </h3>
-            <ScoreRound score={card.matchScore} where={card.matchBy} engine={analysis?.fitEngine} />
+            <FitRing score={card.matchScore} where={card.matchBy} engine={analysis?.fitEngine} />
           </div>
 
           <p className="jw-card-company">
@@ -360,33 +441,33 @@ export function JobCard({
           </button>
           {footer ?? (
             <div className="jw-card-actions">
-              {asking ? (
-                <form
-                  className="jw-dismiss-form"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    onDismiss?.(reason.trim());
-                  }}
-                >
-                  <input className="input input-sm" autoFocus maxLength={140} placeholder="Why not? (optional, stays on this device)" value={reason} onChange={(e) => setReason(e.target.value)} />
-                  <button type="submit" className="btn btn-ghost btn-sm">
-                    Hide
-                  </button>
-                </form>
-              ) : (
-                <>
-                  <button type="button" className="btn btn-applied btn-sm" onClick={onApplied}>
-                    ✅ Applied
-                  </button>
-                  <button type="button" className="btn btn-pass btn-sm" onClick={() => setAsking(true)}>
-                    ❌ Not for me
-                  </button>
-                </>
-              )}
+              <button type="button" className="btn btn-applied btn-sm" onClick={onApplied}>
+                ✅ Applied
+              </button>
+              <button type="button" className="btn btn-pass btn-sm" onClick={() => setAsking(true)}>
+                ❌ Not for me
+              </button>
             </div>
           )}
         </div>
       </article>
+
+      {asking && onDismiss && (
+        <DismissChat
+          title={card.title}
+          reason={reason}
+          onReason={setReason}
+          onClose={() => {
+            setAsking(false);
+            setReason("");
+          }}
+          onConfirm={() => {
+            onDismiss(reason.trim());
+            setAsking(false);
+            setReason("");
+          }}
+        />
+      )}
 
       {open && (
         <JobDetailModal

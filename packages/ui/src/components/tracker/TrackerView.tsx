@@ -22,18 +22,77 @@ import { ApplicationAiTools } from "./ApplicationAiTools.tsx";
 import { JobCardBody } from "../JobCard.tsx";
 import { T } from "./labels.ts";
 import { Roadmap, roadmapSummary } from "./Roadmap.tsx";
-import { StepModal } from "./StepModal.tsx";
+import { BinIcon, StepModal } from "./StepModal.tsx";
 
 type Filter = "all" | AppStatus;
 const FILTERS: Filter[] = ["all", "pre_applied", "applied", "interviewing", "offer", "rejected"];
 
+/** Next open interview round — Memoway iOS card helper. */
+function nextInterviewStep(app: Application): InterviewStep | null {
+  const open = app.interview_steps.filter((s) => s.status === "pending");
+  if (!open.length) return null;
+  return [...open].sort((a, b) => {
+    if (a.scheduled_at && b.scheduled_at) return a.scheduled_at.localeCompare(b.scheduled_at);
+    if (a.scheduled_at) return -1;
+    if (b.scheduled_at) return 1;
+    return a.sort_order - b.sort_order;
+  })[0];
+}
+
+/** Soonest open follow-up task across interview steps (Memoway next-action). */
+function nextOpenTask(app: Application): { title: string; due_on: string | null; stepId: string } | null {
+  const tasks = app.interview_steps.flatMap((s) =>
+    (s.tasks ?? [])
+      .filter((t) => !t.done)
+      .map((t) => ({ title: t.title || T.step_task_default, due_on: t.due_on, stepId: s.id, sort: t.sort_order })),
+  );
+  if (!tasks.length) return null;
+  tasks.sort((a, b) => {
+    if (a.due_on && b.due_on) return a.due_on.localeCompare(b.due_on);
+    if (a.due_on) return -1;
+    if (b.due_on) return 1;
+    return a.sort - b.sort;
+  });
+  return tasks[0];
+}
+
+function matchesSearch(app: Application, needle: string): boolean {
+  const q = needle.trim().toLowerCase();
+  if (!q) return true;
+  const hay = [
+    app.company_name,
+    app.vacancy_title,
+    app.notes,
+    app.job_description,
+    ...app.required_skills,
+    app.card?.location ?? "",
+    app.card?.summary ?? "",
+    ...app.interview_steps.flatMap((s) => [s.short_name, s.title, s.with_people, s.notes, s.interview_notes]),
+  ]
+    .join("\n")
+    .toLowerCase();
+  return hay.includes(q);
+}
+
+function sortApplications(list: Application[]): Application[] {
+  return [...list].sort((a, b) => {
+    const na = nextInterviewStep(a)?.scheduled_at ?? "";
+    const nb = nextInterviewStep(b)?.scheduled_at ?? "";
+    if (na && nb) return na.localeCompare(nb);
+    if (na) return -1;
+    if (nb) return 1;
+    return (b.updated_at || "").localeCompare(a.updated_at || "");
+  });
+}
+
 /**
- * "My applications" — the Memoway job-applications tracker (templates/pages/job_applications.html),
- * same layout, classes, statuses, roadmap and interview steps, backed by Firestore under the signed-in user.
+ * "My applications" — Memoway tracker + Spezlwirtschaft styling:
+ * search, status chips, next-interview cards, roadmap process.
  */
 export function TrackerView({ applications, jobsById }: { applications: Application[]; jobsById: Map<string, Job> }) {
   const { services, user, registry, toast } = useSoarli();
   const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
   const [stepModal, setStepModal] = useState<{ step: InterviewStep | null } | null>(null);
@@ -50,8 +109,17 @@ export function TrackerView({ applications, jobsById }: { applications: Applicat
   }, []);
 
   const totals = useMemo(() => trackerTotals(applications), [applications]);
-  const rows = applications.filter((a) => filter === "all" || a.status === filter);
+  const rows = useMemo(
+    () =>
+      sortApplications(
+        applications.filter((a) => (filter === "all" || a.status === filter) && matchesSearch(a, query)),
+      ),
+    [applications, filter, query],
+  );
   const active = applications.find((a) => a.id === activeId) ?? null;
+  const isFiltered = filter !== "all" || query.trim().length > 0;
+  const activeNext = active ? nextInterviewStep(active) : null;
+  const activeTask = active ? nextOpenTask(active) : null;
 
   async function persist(next: Application) {
     if (!user) return;
@@ -71,74 +139,214 @@ export function TrackerView({ applications, jobsById }: { applications: Applicat
   }
 
   return (
-    <section className={`reading-layout jobs-layout fade-in${isMobile && active ? " is-detail-open" : ""}`} aria-labelledby="jw-tracker-title">
-      <header className="panel reading-toolbar">
-        <div>
+    <section className={`reading-layout jobs-layout jw-tracker fade-in${isMobile && active ? " is-detail-open" : ""}`} aria-labelledby="jw-tracker-title">
+      <header className="panel jw-tracker-toolbar">
+        <div className="jw-tracker-toolbar-main">
+          <p className="jw-tracker-kicker">Pipeline</p>
           <h2 className="panel-title" id="jw-tracker-title">
             My applications
           </h2>
           <p className="panel-desc">{applications.length ? T.note_items(applications.length) : T.note_empty}</p>
+          <div className="jw-tracker-stats" role="group" aria-label="Pipeline overview">
+            {(
+              [
+                ["all", totals.all, T.stat_all],
+                ["pre_applied", totals.pre_applied, T.filter.pre_applied],
+                ["applied", totals.applied, T.filter.applied],
+                ["interviewing", totals.interviewing, T.filter.interviewing],
+                ["offer", totals.offer, T.filter.offer],
+                ["rejected", totals.rejected, T.filter.rejected],
+              ] as const
+            ).map(([key, value, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={`jw-tracker-stat${filter === key ? " is-active" : ""}`}
+                aria-pressed={filter === key}
+                onClick={() => setFilter(key)}
+              >
+                <strong>{value}</strong>
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
         </div>
         <button type="button" className="btn btn-primary btn-sm" onClick={() => setNewOpen(true)}>
           {T.new}
         </button>
       </header>
 
-      <div className="reading-stats panel">
-        <div className="stats-card"><strong>{totals.all}</strong><span>{T.stat_all}</span></div>
-        <div className="stats-card"><strong>{totals.pre_applied}</strong><span>{T.filter.pre_applied}</span></div>
-        <div className="stats-card"><strong>{totals.applied}</strong><span>{T.filter.applied}</span></div>
-        <div className="stats-card"><strong>{totals.interviewing}</strong><span>{T.filter.interviewing}</span></div>
-        <div className="stats-card"><strong>{totals.offer}</strong><span>{T.filter.offer}</span></div>
-        <div className="stats-card"><strong>{totals.rejected}</strong><span>{T.filter.rejected}</span></div>
-      </div>
-
       <div className="reading-body">
-        <article className="panel reading-board">
-          <div className="reading-filters">
-            {FILTERS.map((f) => (
-              <button key={f} type="button" className={`btn btn-ghost btn-sm${filter === f ? " is-active" : ""}`} onClick={() => setFilter(f)}>
-                {T.filter[f as keyof typeof T.filter]}
-              </button>
-            ))}
-          </div>
-          {rows.length ? (
-            <ul className="book-list" id="jobs-list">
-              {rows.map((it) => (
-                <li key={it.id}>
-                  <button type="button" className={`file-row jobs-app-row${it.id === activeId ? " is-active" : ""}`} onClick={() => setActiveId(it.id)}>
-                    <span className="file-row-title">{it.company_name}</span>
-                    <span className="jobs-app-vacancy">{it.vacancy_title}</span>
-                    <span className="file-row-meta">
-                      {[it.applied_on ? `${T.applied_on} ${it.applied_on}` : "", T.statusLabel[it.status], it.card ? `🎯 ${it.card.matchScore}% ${it.card.matchBy}` : ""].filter(Boolean).join(" · ")}
-                    </span>
-                  </button>
-                </li>
+        <article className="panel reading-board jw-tracker-board">
+          <div className="jw-tracker-search">
+            <label className="jw-tracker-search-field">
+              <span className="jw-tracker-search-icon" aria-hidden="true">⌕</span>
+              <input
+                className="input"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={T.search_placeholder}
+                aria-label={T.search_placeholder}
+              />
+              {query.trim() && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setQuery("")}>
+                  {T.search_clear}
+                </button>
+              )}
+            </label>
+            <div className="jw-tracker-filters reading-filters" role="tablist" aria-label="Status filter">
+              {FILTERS.map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === f}
+                  className={`btn btn-ghost btn-sm${filter === f ? " is-active" : ""}`}
+                  onClick={() => setFilter(f)}
+                >
+                  {T.filter[f as keyof typeof T.filter]}
+                </button>
               ))}
+            </div>
+          </div>
+
+          {rows.length ? (
+            <ul className="jw-tracker-list" id="jobs-list">
+              {rows.map((it) => {
+                const next = nextInterviewStep(it);
+                return (
+                  <li key={it.id}>
+                    <button type="button" className={`jw-tracker-card-row${it.id === activeId ? " is-active" : ""}`} onClick={() => setActiveId(it.id)}>
+                      <span className="jw-tracker-avatar" aria-hidden="true">
+                        {(it.company_name || "?").slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="jw-tracker-card-main">
+                        <span className="jw-tracker-card-top">
+                          <span className="jw-tracker-role">{it.vacancy_title}</span>
+                          <span className={`jw-tracker-status is-${it.status}`}>{T.statusLabel[it.status]}</span>
+                        </span>
+                        <span className="jw-tracker-company">{it.company_name}</span>
+                        <span className="jw-tracker-meta">
+                          {[it.applied_on ? `${T.applied_on} ${it.applied_on}` : null, it.card?.matchScore ? `Fit ${it.card.matchScore}%` : null]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                        {next && (
+                          <span className="jw-tracker-next">
+                            <strong>{T.next_step}</strong>
+                            <span>{next.short_name || next.title || T.step_modal_title}</span>
+                            <em>{next.scheduled_at ? next.scheduled_at.slice(0, 16).replace("T", " ") : T.schedule_step}</em>
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <div id="jobs-empty" className="empty-state">
-              <h2 className="empty-title">{T.empty_title}</h2>
-              <p className="empty-text">{T.empty_text} Tap ✅ Applied on a job card to add it here.</p>
+              <h2 className="empty-title">{isFiltered ? T.search_empty_title : T.empty_title}</h2>
+              <p className="empty-text">
+                {isFiltered ? T.search_empty_text : `${T.empty_text} Tap ✅ Applied on a job card to add it here.`}
+              </p>
+              {isFiltered ? (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => (setQuery(""), setFilter("all"))}>
+                  {T.search_clear}
+                </button>
+              ) : (
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setNewOpen(true)}>
+                  {T.new}
+                </button>
+              )}
             </div>
           )}
         </article>
 
-        <aside className="panel reading-side">
+        <aside className="panel reading-side jw-tracker-side">
           {active ? (
             <div id="job-detail" key={active.id}>
-              <header className="section-head jobs-detail-head">
+              <header className="jw-tracker-detail-head">
                 <button type="button" className="btn btn-ghost btn-sm jobs-back-btn" onClick={() => setActiveId(null)}>
                   ← {T.back}
                 </button>
-                <div className="jobs-detail-titles">
-                  <p className="habit-detail-kicker">{T.detail_kicker}</p>
-                  <h3>
-                    {active.company_name} — {active.vacancy_title}
-                  </h3>
+                <p className="jw-tracker-kicker">{T.detail_kicker}</p>
+                <h3 className="jw-tracker-detail-title">
+                  {active.vacancy_title}
+                </h3>
+                <p className="jw-tracker-detail-company">{active.company_name}</p>
+                <div className="jw-tracker-detail-pills">
+                  <span className={`jw-tracker-status is-${active.status}`}>{T.statusLabel[active.status]}</span>
+                  {active.applied_on && <span className="jw-tracker-pill">{T.applied_on} {active.applied_on}</span>}
                 </div>
               </header>
-              <p className="field-hint">{active.applied_on ? `${T.applied_on} ${active.applied_on}` : ""}</p>
+
+              {activeTask ? (
+                <button
+                  type="button"
+                  className="jw-tracker-next-action"
+                  onClick={() => {
+                    const step = active.interview_steps.find((s) => s.id === activeTask.stepId) ?? null;
+                    setStepModal({ step });
+                  }}
+                >
+                  <span className="jw-tracker-kicker">{T.next_action}</span>
+                  <strong>{activeTask.title}</strong>
+                  <span>{activeTask.due_on ? `${T.step_task_due}: ${activeTask.due_on}` : T.step_task_no_due}</span>
+                </button>
+              ) : activeNext ? (
+                <button type="button" className="jw-tracker-next-action" onClick={() => setStepModal({ step: activeNext })}>
+                  <span className="jw-tracker-kicker">{T.next_step}</span>
+                  <strong>{activeNext.short_name || activeNext.title || T.step_modal_title}</strong>
+                  <span>{activeNext.scheduled_at ? activeNext.scheduled_at.slice(0, 16).replace("T", " ") : T.schedule_step}</span>
+                  {activeNext.with_people ? <span>{activeNext.with_people}</span> : null}
+                </button>
+              ) : active.status !== "rejected" ? (
+                <button type="button" className="jw-tracker-next-action is-add" onClick={() => setStepModal({ step: null })}>
+                  <span className="jw-tracker-kicker">{T.next_action}</span>
+                  <strong>{T.add_step}</strong>
+                  <span>{T.process_title}</span>
+                </button>
+              ) : null}
+
+              <div className="jobs-roadmap-block jw-tracker-process">
+                <div className="jobs-roadmap-head jobs-roadmap-head-actions">
+                  <div>
+                    <h4 className="jw-tracker-process-title">{T.process_title}</h4>
+                    <p className="field-hint" style={{ margin: 0 }}>
+                      {roadmapSummary(active)}
+                    </p>
+                    {active.status === "rejected" && <p className="field-hint">{T.steps_rejected_locked}</p>}
+                  </div>
+                  <div className="jobs-roadmap-add">
+                    <button type="button" className="btn btn-ghost btn-sm" aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => setMenuOpen((v) => !v)}>
+                      {T.roadmap.add}
+                      <span className="jobs-roadmap-add-caret" aria-hidden="true" />
+                    </button>
+                    {menuOpen && (
+                      <div className="jobs-roadmap-add-menu" role="menu">
+                        <button type="button" className="jobs-roadmap-add-item" role="menuitem" onClick={() => (setMenuOpen(false), setStatusOpen(true))}>
+                          {T.roadmap.change_status}
+                        </button>
+                        {active.status !== "rejected" && (
+                          <button type="button" className="jobs-roadmap-add-item" role="menuitem" onClick={() => (setMenuOpen(false), setStepModal({ step: null }))}>
+                            {T.add_step}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <Roadmap
+                  app={active}
+                  onEditStep={(s) => setStepModal({ step: s })}
+                  onDeleteStep={(id) => guarded(() => deleteStep(active, id))}
+                  onDeleteStatus={(id) => guarded(() => deleteStatusEvent(active, id))}
+                  onStatusDate={(id, date) => guarded(() => updateStatusEventDate(active, id, date))}
+                  onStepDate={(id, iso) => guarded(() => ({ ...active, interview_steps: active.interview_steps.map((s) => (s.id === id ? { ...s, scheduled_at: iso } : s)) }))}
+                />
+              </div>
 
               {active.card && (
                 <div className="jw-tracker-card">
@@ -148,9 +356,6 @@ export function TrackerView({ applications, jobsById }: { applications: Applicat
                     <a href={active.card.applyUrl || active.card.url} target="_blank" rel="noopener noreferrer">
                       Application form
                     </a>
-                  </p>
-                  <p className="field-hint">
-                    📅 {T.applied_date}: {active.applied_on ?? "—"}
                   </p>
                 </div>
               )}
@@ -167,51 +372,12 @@ export function TrackerView({ applications, jobsById }: { applications: Applicat
                   await deleteApplication(services.db, user.uid, active.id);
                   setActiveId(null);
                 }}
-                roadmap={
-                  <div className="jobs-roadmap-block">
-                    <div className="jobs-roadmap-head jobs-roadmap-head-actions">
-                      <div>
-                        <h4 style={{ margin: 0 }}>{T.roadmap.title}</h4>
-                        <p className="field-hint" style={{ margin: 0 }}>
-                          {roadmapSummary(active)}
-                        </p>
-                        {active.status === "rejected" && <p className="field-hint">{T.steps_rejected_locked}</p>}
-                      </div>
-                      <div className="jobs-roadmap-add">
-                        <button type="button" className="btn btn-ghost btn-sm" aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => setMenuOpen((v) => !v)}>
-                          {T.roadmap.add}
-                          <span className="jobs-roadmap-add-caret" aria-hidden="true" />
-                        </button>
-                        {menuOpen && (
-                          <div className="jobs-roadmap-add-menu" role="menu">
-                            <button type="button" className="jobs-roadmap-add-item" role="menuitem" onClick={() => (setMenuOpen(false), setStatusOpen(true))}>
-                              {T.roadmap.change_status}
-                            </button>
-                            {active.status !== "rejected" && (
-                              <button type="button" className="jobs-roadmap-add-item" role="menuitem" onClick={() => (setMenuOpen(false), setStepModal({ step: null }))}>
-                                {T.add_step}
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <Roadmap
-                      app={active}
-                      onEditStep={(s) => setStepModal({ step: s })}
-                      onDeleteStep={(id) => guarded(() => deleteStep(active, id))}
-                      onDeleteStatus={(id) => guarded(() => deleteStatusEvent(active, id))}
-                      onStatusDate={(id, date) => guarded(() => updateStatusEventDate(active, id, date))}
-                      onStepDate={(id, iso) => guarded(() => ({ ...active, interview_steps: active.interview_steps.map((s) => (s.id === id ? { ...s, scheduled_at: iso } : s)) }))}
-                    />
-                  </div>
-                }
               />
 
               <ApplicationAiTools app={active} job={active.jobId ? jobsById.get(active.jobId) : undefined} onUpdate={persist} />
             </div>
           ) : (
-            <p className="field-hint">{T.select_hint}</p>
+            <p className="field-hint jw-tracker-side-hint">{T.select_hint}</p>
           )}
         </aside>
       </div>
@@ -260,13 +426,11 @@ export function TrackerView({ applications, jobsById }: { applications: Applicat
 function DetailForm({
   app,
   msg,
-  roadmap,
   onSave,
   onDelete,
 }: {
   app: Application;
   msg: string;
-  roadmap: React.ReactNode;
   onSave: (patch: Partial<Application>) => Promise<void>;
   onDelete: () => void;
 }) {
@@ -280,12 +444,13 @@ function DetailForm({
 
   return (
     <form
-      className="form-stack"
+      className="form-stack jw-tracker-edit"
       onSubmit={(e) => {
         e.preventDefault();
         onSave({ company_name: company, vacancy_title: vacancy, linkedin_url: linkedin, position_url: position, applied_on: appliedOn || null, job_description: description, notes });
       }}
     >
+      <p className="jw-tracker-kicker">Details</p>
       <label className="field">
         <span className="field-label">{T.company}</span>
         <input className="input" required value={company} onChange={(e) => setCompany(e.target.value)} />
@@ -307,7 +472,6 @@ function DetailForm({
         <span className="field-label">{T.applied_date}</span>
         <input className="input" type="date" value={appliedOn} onChange={(e) => setAppliedOn(e.target.value)} />
       </label>
-      {roadmap}
       <label className="field">
         <span className="field-label">{T.description}</span>
         <span className="field-hint">{T.description_hint}</span>
@@ -317,14 +481,15 @@ function DetailForm({
         <span className="field-label">{T.notes}</span>
         <textarea className="input textarea" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
-      <div className="form-actions">
+      <div className="form-actions jw-tracker-form-actions">
         <button type="submit" className="btn btn-primary btn-sm">
           {T.save}
         </button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onDelete}>
+        <span className="form-status">{msg}</span>
+        <button type="button" className="btn btn-sm jw-tracker-delete" onClick={onDelete}>
+          <BinIcon />
           {T.delete}
         </button>
-        <span className="form-status">{msg}</span>
       </div>
     </form>
   );

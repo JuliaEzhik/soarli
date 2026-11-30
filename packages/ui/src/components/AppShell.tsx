@@ -1,10 +1,11 @@
 import { signOut } from "firebase/auth";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSoarli } from "../state/SoarliProvider.tsx";
 import { useSoarliData } from "../state/useSoarliData.ts";
+import { SoarliAssistantView } from "./assistant/SoarliAssistantView.tsx";
 import { AIStatus } from "./AIStatus.tsx";
 import { AuthPanel, type DemoCredentials } from "./AuthPanel.tsx";
-import { EmployerView } from "./EmployerView.tsx";
+import { BrandMark } from "./BrandMark.tsx";
 import { FeedView } from "./FeedView.tsx";
 import { SettingsView } from "./SettingsView.tsx";
 import { TrackerView } from "./tracker/TrackerView.tsx";
@@ -32,18 +33,25 @@ function SignedIn({ extraTabs, compact, onSignOut }: { extraTabs: ExtraTab[]; co
     ...extraTabs.map((t) => ({ id: t.id, label: t.label })),
     { id: "feed", label: "New positions" },
     { id: "tracker", label: `My applications${data.applications.length ? ` (${data.applications.length})` : ""}` },
-    { id: "employer", label: "Employer" },
+    { id: "soarli", label: "Soarli" },
     { id: "settings", label: "Settings" },
   ];
   const [tab, setTab] = useState(tabs[0].id);
+  const [keepSoarli, setKeepSoarli] = useState(false);
   const extra = extraTabs.find((t) => t.id === tab);
+
+  useEffect(() => {
+    if (tab === "soarli") setKeepSoarli(true);
+  }, [tab]);
 
   return (
     <div className={`jw-app${compact ? " is-compact" : ""}`}>
       <header className="jw-header">
         <div className="jw-brand">
           <span className="jw-brand-mark">
-            <strong>Soarli</strong>
+            <strong>
+              <BrandMark />
+            </strong>
             <span className="jw-brand-tag">hybrid AI</span>
           </span>
           {!compact && <span className="jw-brand-sub">private-by-default job copilot</span>}
@@ -77,9 +85,28 @@ function SignedIn({ extraTabs, compact, onSignOut }: { extraTabs: ExtraTab[]; co
           <FeedView jobs={data.jobs} applications={data.applications} newIds={data.newIds} onSeed={data.seed} onOpenSettings={() => setTab("settings")} />
         )}
         {tab === "tracker" && <TrackerView applications={data.applications} jobsById={data.jobsById} />}
-        {tab === "employer" && <EmployerView jobs={data.publicJobs} />}
+        {/* Keep Soarli mounted after first visit so composer draft + chat survive tab switches. */}
+        {keepSoarli ? (
+          <div hidden={tab !== "soarli"}>
+            <SoarliAssistantView applications={data.applications} feeds={data.feeds} jobs={data.jobs} />
+          </div>
+        ) : null}
         {tab === "settings" && <SettingsView feeds={data.feeds} />}
       </main>
+      {!compact && (
+        <footer className="jw-footer">
+          <p className="jw-footer-claim">Your CV stays home. The AI comes to it.</p>
+          <div className="jw-footer-dots" aria-hidden="true">
+            <span data-tone="yellow" />
+            <span data-tone="blue" />
+            <span data-tone="green" />
+            <span data-tone="pink" />
+          </div>
+          <p className="jw-footer-copy">
+            © {new Date().getFullYear()} <BrandMark className="jw-footer-brand" /> · private-by-default
+          </p>
+        </footer>
+      )}
     </div>
   );
 }

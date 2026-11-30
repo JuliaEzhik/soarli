@@ -182,11 +182,23 @@ export function MotivationPanel({
   applications,
   matches,
   sentToday,
+  onOpenSettings,
+  scoring,
 }: {
   applications: Application[];
   matches: number;
-  /** Fresh jobs delivered to the feed today (including applied / dismissed). */
+  /** Main-board jobs today: visible matches + applied today + dismissed today (excludes dealbreaker rejects). */
   sentToday: number;
+  onOpenSettings?: () => void;
+  /** Shown only while scoring is active or paused with work left. */
+  scoring?: {
+    running: boolean;
+    paused: boolean;
+    pending: number;
+    unscored: number;
+    onStop: () => void;
+    onRun: () => void;
+  };
 }) {
   const { runner, device, profile } = useSoarli();
   const stats = useMemo(() => dailyStats(applications), [applications]);
@@ -260,9 +272,34 @@ export function MotivationPanel({
         <div className="jw-motivation-bar-copy">
           <strong>{stats.today}</strong> applied today · <strong>{stats.week}</strong> this week
         </div>
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => setOpen(true)}>
-          Day overview
-        </button>
+        <div className="jw-motivation-bar-actions">
+          {scoring && (scoring.running || (!scoring.paused && scoring.pending > 0)) && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={scoring.onStop}>
+              Stop scoring
+            </button>
+          )}
+          {scoring && (scoring.paused || (!scoring.running && scoring.unscored > 0)) && (
+            <button type="button" className="btn btn-applied btn-sm" onClick={scoring.onRun}>
+              {scoring.paused ? `Score ${scoring.unscored || "left"}` : `Score ${scoring.unscored} left`}
+            </button>
+          )}
+          {onOpenSettings && (
+            <button type="button" className="icon-btn" onClick={onOpenSettings} aria-label="Settings" title="Settings">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" stroke="currentColor" strokeWidth="1.7" />
+                <path
+                  d="M19.4 13.5a1.4 1.4 0 0 0 .3 1.5l.1.1a1.8 1.8 0 1 1-2.5 2.5l-.1-.1a1.4 1.4 0 0 0-1.5-.3 1.4 1.4 0 0 0-.8 1.3V18a1.8 1.8 0 1 1-3.6 0v-.1a1.4 1.4 0 0 0-.9-1.3 1.4 1.4 0 0 0-1.5.3l-.1.1a1.8 1.8 0 1 1-2.5-2.5l.1-.1a1.4 1.4 0 0 0 .3-1.5 1.4 1.4 0 0 0-1.3-.8H6a1.8 1.8 0 1 1 0-3.6h.1a1.4 1.4 0 0 0 1.3-.9 1.4 1.4 0 0 0-.3-1.5l-.1-.1a1.8 1.8 0 1 1 2.5-2.5l.1.1a1.4 1.4 0 0 0 1.5.3h.1a1.4 1.4 0 0 0 .8-1.3V6a1.8 1.8 0 1 1 3.6 0v.1a1.4 1.4 0 0 0 .8 1.3 1.4 1.4 0 0 0 1.5-.3l.1-.1a1.8 1.8 0 1 1 2.5 2.5l-.1.1a1.4 1.4 0 0 0-.3 1.5v.1a1.4 1.4 0 0 0 1.3.8H18a1.8 1.8 0 1 1 0 3.6h-.1a1.4 1.4 0 0 0-1.3.8Z"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          )}
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setOpen(true)}>
+            Day overview
+          </button>
+        </div>
       </div>
 
       {open && (

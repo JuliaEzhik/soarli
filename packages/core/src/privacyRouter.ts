@@ -13,7 +13,9 @@ export type Task =
   | "companyResearch"
   | "compareJobs"
   | "interviewPrep"
-  | "jdQuality";
+  | "jdQuality"
+  | "assistantPlanner"
+  | "assistantRecruitingParse";
 
 /** What a cloud call is allowed to carry. Anything else is refused by `assertCloudSafe`. */
 export type CloudInput = "none" | "public-job" | "anonymized-profile" | "company-role" | "employer-jd";
@@ -100,6 +102,22 @@ export const ROUTES: Record<Task, Route> = {
     mode: "ONLY_IN_CLOUD",
     cloudInput: "employer-jd",
     notes: "Employer's own draft JD. No candidate data, no candidate ranking.",
+  },
+  assistantPlanner: {
+    task: "assistantPlanner",
+    label: "Soarli assistant planner",
+    where: "On-device first, cloud fallback",
+    mode: "PREFER_ON_DEVICE",
+    cloudInput: "anonymized-profile",
+    notes: "Uses your request plus app context to plan job-search actions. Cloud runs only after approval.",
+  },
+  assistantRecruitingParse: {
+    task: "assistantRecruitingParse",
+    label: "Recruiting email understanding",
+    where: "On-device only",
+    mode: "ONLY_ON_DEVICE",
+    cloudInput: "none",
+    notes: "Classifies pasted recruiting emails (confirmation / rejection / interview) and extracts fields. Never sent to cloud.",
   },
 };
 
